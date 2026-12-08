@@ -128,6 +128,14 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 	if err != nil {
 		return runtime.TargetConfig{}, err
 	}
+	subjectKind, err := configString(raw, "subject_kind")
+	if err != nil {
+		return runtime.TargetConfig{}, err
+	}
+	subjectID, err := configString(raw, "subject_id")
+	if err != nil {
+		return runtime.TargetConfig{}, err
+	}
 	referrerDigest, err := configString(raw, "referrer_digest")
 	if err != nil {
 		return runtime.TargetConfig{}, err
@@ -168,6 +176,8 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 		SourceURI:          strings.TrimSpace(sourceURI),
 		SourceRecordID:     strings.TrimSpace(sourceRecordID),
 		SubjectDigest:      strings.TrimSpace(subjectDigest),
+		SubjectKind:        strings.TrimSpace(subjectKind),
+		SubjectID:          strings.TrimSpace(subjectID),
 		ReferrerDigest:     strings.TrimSpace(referrerDigest),
 		VerificationResult: strings.TrimSpace(verificationResult),
 		VerificationPolicy: strings.TrimSpace(verificationPolicy),

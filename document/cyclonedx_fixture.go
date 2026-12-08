@@ -18,9 +18,11 @@ import (
 // only; only attestation or signature evidence promotes a document to
 // verified truth.
 func CycloneDXFixtureEnvelopes(raw []byte, ctx FixtureContext) ([]Envelope, error) {
-	if err := validateContext(ctx); err != nil {
+	normalizedCtx, err := validateContext(ctx)
+	if err != nil {
 		return nil, err
 	}
+	ctx = normalizedCtx
 	digest := documentDigest(raw)
 	parsed, decodeErr := decodeCycloneDX(raw)
 	if decodeErr != nil {
@@ -59,6 +61,8 @@ func cycloneDXMalformedEnvelopes(ctx FixtureContext, digest string, parseErr err
 		serialNumber:   "",
 		subjectDigest:  "",
 		subjects:       nil,
+		subjectKind:    ctx.SubjectKind,
+		subjectID:      ctx.SubjectID,
 		parseStatus:    ParseStatusMalformed,
 		componentCount: 0,
 		warningCount:   1,
@@ -75,6 +79,8 @@ type cycloneDXDocumentInput struct {
 	documentName   string
 	subjectDigest  string
 	subjects       []string
+	subjectKind    string
+	subjectID      string
 	parseStatus    ParseStatus
 	componentCount int
 	depCount       int
@@ -104,6 +110,13 @@ func cycloneDXDocumentEnvelope(ctx FixtureContext, input cycloneDXDocumentInput)
 		"warning_count":       input.warningCount,
 		"correlation_anchors": cycloneDXDocumentAnchors(input),
 	}
+	var subjectKindPtr, subjectIDPtr *string
+	if input.subjectKind != "" && input.subjectID != "" {
+		payload["subject_kind"] = input.subjectKind
+		payload["subject_id"] = input.subjectID
+		subjectKindPtr = stringPtr(input.subjectKind)
+		subjectIDPtr = stringPtr(input.subjectID)
+	}
 	mergeContractPayloadNoError(payload, func() (map[string]any, error) {
 		return factschema.EncodeSBOMDocument(sbomv1.Document{
 			DocumentID:         input.docID,
@@ -115,6 +128,8 @@ func cycloneDXDocumentEnvelope(ctx FixtureContext, input cycloneDXDocumentInput)
 			DocumentName:       stringPtr(strings.TrimSpace(input.documentName)),
 			SubjectDigest:      stringPtr(strings.TrimSpace(input.subjectDigest)),
 			SubjectDigests:     uniqueSorted(input.subjects),
+			SubjectKind:        subjectKindPtr,
+			SubjectID:          subjectIDPtr,
 			ParseStatus:        stringPtr(string(input.parseStatus)),
 			VerificationStatus: stringPtr(string(VerificationStatusUnset)),
 			VerificationPolicy: stringPtr(""),
@@ -139,7 +154,7 @@ func cycloneDXDocumentEnvelope(ctx FixtureContext, input cycloneDXDocumentInput)
 }
 
 func cycloneDXDocumentAnchors(input cycloneDXDocumentInput) []string {
-	anchors := nonEmptyStrings(input.docDigest, input.subjectDigest, input.serialNumber)
+	anchors := nonEmptyStrings(input.docDigest, input.subjectDigest, input.subjectID, input.serialNumber)
 	return uniqueSorted(append(anchors, input.subjects...))
 }
 
@@ -166,6 +181,8 @@ func cycloneDXEnvelopes(ctx FixtureContext, digest string, doc cycloneDXDocument
 		documentName:   cycloneDXDocumentName(doc),
 		subjectDigest:  subjectDigest,
 		subjects:       subjects,
+		subjectKind:    ctx.SubjectKind,
+		subjectID:      ctx.SubjectID,
 		parseStatus:    ParseStatusParsed,
 		componentCount: len(componentResult.components),
 		depCount:       len(depEnvelopes),

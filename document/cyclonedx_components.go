@@ -268,6 +268,9 @@ func cycloneDXSubjectWarnings(ctx FixtureContext, docID string, subjects []strin
 		}
 	}
 	if len(subjects) == 0 {
+		if IsHostSubjectKind(ctx.SubjectKind) && ctx.SubjectID != "" {
+			return nil
+		}
 		return []Envelope{
 			warningFact(ctx, docID, "subject:missing", WarningReasonMissingSubject,
 				"cyclonedx document parsed without a metadata.component subject digest"),

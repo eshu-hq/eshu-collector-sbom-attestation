@@ -212,6 +212,8 @@ func envelopes(
 		ObservedAt:          observedAt,
 		SourceURI:           sourceURI,
 		SourceRecordID:      sourceRecordID,
+		SubjectKind:         target.SubjectKind,
+		SubjectID:           target.SubjectID,
 	}
 	switch target.DocumentFormat {
 	case DocumentFormatCycloneDX:

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
 )
 
 const (
@@ -71,6 +73,8 @@ type TargetConfig struct {
 	SourceURI          string
 	SourceRecordID     string
 	SubjectDigest      string
+	SubjectKind        string `json:"subject_kind,omitempty"`
+	SubjectID          string `json:"subject_id,omitempty"`
 	ReferrerDigest     string
 	VerificationResult string
 	VerificationPolicy string
@@ -95,6 +99,12 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 	t.SourceURI = strings.TrimSpace(t.SourceURI)
 	t.SourceRecordID = strings.TrimSpace(t.SourceRecordID)
 	t.SubjectDigest = strings.TrimSpace(t.SubjectDigest)
+	subjectKind, subjectID, err := document.ValidateAndNormalizeSubject(t.SubjectKind, t.SubjectID)
+	if err != nil {
+		return TargetConfig{}, err
+	}
+	t.SubjectKind = subjectKind
+	t.SubjectID = subjectID
 	t.ReferrerDigest = strings.TrimSpace(t.ReferrerDigest)
 	t.VerificationResult = strings.TrimSpace(t.VerificationResult)
 	t.VerificationPolicy = strings.TrimSpace(t.VerificationPolicy)

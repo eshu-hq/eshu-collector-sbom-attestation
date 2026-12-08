@@ -4,6 +4,7 @@
 package runtime
 
 import (
+	"context"
 	"encoding/json"
 	"strconv"
 	"testing"
@@ -11,6 +12,7 @@ import (
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
+	"github.com/eshu-hq/eshu-sdk/factschema"
 	"github.com/eshu-hq/eshu-sdk/factschema/fixturepack"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
@@ -210,5 +212,106 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 		if len(fixture.Facts) == 0 {
 			t.Fatalf("fixture[%d] has no facts, want every emitted fact validated", i)
 		}
+	}
+}
+
+// TestExtractedHostSubjectPayloadsPassConformance proves CycloneDX, SPDX, and
+// in-toto host/AMI subject payloads validate against the upgraded
+// eshu-sdk/factschema fixture-pack schemas and round-trip through factschema
+// decoders.
+func TestExtractedHostSubjectPayloadsPassConformance(t *testing.T) {
+	t.Parallel()
+
+	manifest := proofManifest()
+	_, schemas := proofCoreFacts(t, manifest)
+
+	cdxRaw := readFixture(t, "../document/testdata/cyclonedx_missing_subject.json")
+	spdxRaw := readFixture(t, "../document/testdata/spdx_missing_subject.json")
+	inTotoRaw := []byte(`{
+		"_type": "https://in-toto.io/Statement/v1",
+		"subject": [{"name": "ami-0123456789abcdef0"}],
+		"predicateType": "https://slsa.dev/provenance/v1",
+		"predicate": {"runDetails": {"builder": {"id": "https://github.com/actions/runner/v1"}}}
+	}`)
+
+	cases := []struct {
+		name           string
+		artifactKind   ArtifactKind
+		documentFormat DocumentFormat
+		body           []byte
+		subjectKind    string
+		subjectID      string
+		factKind       string
+	}{
+		{"cdx_ami", ArtifactKindSBOM, DocumentFormatCycloneDX, cdxRaw, "ami", "ami-0123456789abcdef0", document.SBOMDocumentFactKind},
+		{"spdx_host", ArtifactKindSBOM, DocumentFormatSPDX, spdxRaw, "host", "i-0123456789abcdef0", document.SBOMDocumentFactKind},
+		{"spdx_ec2_instance", ArtifactKindSBOM, DocumentFormatSPDX, spdxRaw, "ec2_instance", "i-0123456789abcdef0", document.SBOMDocumentFactKind},
+		{"intoto_ec2", ArtifactKindAttestation, DocumentFormatInToto, inTotoRaw, "ec2", "i-0123456789abcdef0", document.AttestationStatementFactKind},
+		{"intoto_vm_host", ArtifactKindAttestation, DocumentFormatInToto, inTotoRaw, "vm_host", "vm-host-prod-01", document.AttestationStatementFactKind},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			target := TargetConfig{
+				ScopeID:        "sbom://conformance/" + tc.name,
+				SourceType:     SourceTypeConfigured,
+				ArtifactKind:   tc.artifactKind,
+				DocumentFormat: tc.documentFormat,
+				DocumentURL:    "https://example.com/" + tc.name + ".json",
+				SubjectKind:    tc.subjectKind,
+				SubjectID:      tc.subjectID,
+			}
+			source, err := NewClaimedSource(SourceConfig{
+				CollectorInstanceID: parity8865InstanceID,
+				Targets:             []TargetConfig{target},
+				Provider:            &recordingProvider{doc: Document{Body: tc.body, ObservedAt: parity8865ObservedAt}},
+				Now:                 func() time.Time { return parity8865ObservedAt },
+			})
+			if err != nil {
+				t.Fatalf("NewClaimedSource() error = %v", err)
+			}
+			collected, ok, err := source.NextClaimed(context.Background(), testClaim(
+				CollectorKind, parity8865InstanceID, target.ScopeID, "gen-conformance-"+tc.name, parity8865FencingToken,
+			))
+			if err != nil || !ok {
+				t.Fatalf("NextClaimed() = (%v, %v), want ok", ok, err)
+			}
+			result, err := ToSDKResult(proofClaim(collected, parity8865FencingToken), collected)
+			if err != nil {
+				t.Fatalf("ToSDKResult() error = %v", err)
+			}
+			if err := conformance.ValidatePayloadSchemas(schemas, result); err != nil {
+				t.Fatalf("ValidatePayloadSchemas() error = %v", err)
+			}
+			var checked bool
+			for _, fact := range result.Facts {
+				if fact.Kind != tc.factKind {
+					continue
+				}
+				checked = true
+				env := factschema.Envelope{FactKind: fact.Kind, SchemaVersion: fact.SchemaVersion, Payload: fact.Payload}
+				if tc.factKind == document.SBOMDocumentFactKind {
+					doc, err := factschema.DecodeSBOMDocument(env)
+					if err != nil {
+						t.Fatalf("DecodeSBOMDocument() error = %v", err)
+					}
+					if doc.SubjectKind == nil || *doc.SubjectKind != tc.subjectKind || doc.SubjectID == nil || *doc.SubjectID != tc.subjectID {
+						t.Fatalf("decoded Subject = (%v, %v), want (%q, %q)", doc.SubjectKind, doc.SubjectID, tc.subjectKind, tc.subjectID)
+					}
+				} else {
+					stmt, err := factschema.DecodeAttestationStatement(env)
+					if err != nil {
+						t.Fatalf("DecodeAttestationStatement() error = %v", err)
+					}
+					if stmt.SubjectKind == nil || *stmt.SubjectKind != tc.subjectKind || stmt.SubjectID == nil || *stmt.SubjectID != tc.subjectID {
+						t.Fatalf("decoded Subject = (%v, %v), want (%q, %q)", stmt.SubjectKind, stmt.SubjectID, tc.subjectKind, tc.subjectID)
+					}
+				}
+			}
+			if !checked {
+				t.Fatalf("result missing fact kind %q", tc.factKind)
+			}
+		})
 	}
 }
