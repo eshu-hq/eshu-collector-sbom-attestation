@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/eshu-hq/eshu-sdk/factschema"
@@ -213,6 +214,16 @@ func TestFixtureEnvelopesRejectInvalidSubjectContext(t *testing.T) {
 		"unknown_kind":     func(c *FixtureContext) { c.SubjectKind = "unknown"; c.SubjectID = "id-1" },
 		"whitespace_id":    func(c *FixtureContext) { c.SubjectKind = "host"; c.SubjectID = "bad host" },
 		"credential_in_id": func(c *FixtureContext) { c.SubjectKind = "host"; c.SubjectID = "https://u:p@host/id" },
+		"ami_with_ec2_id":  func(c *FixtureContext) { c.SubjectKind = "ami"; c.SubjectID = "i-0123456789abcdef0" },
+		"ec2_with_ami_id":  func(c *FixtureContext) { c.SubjectKind = "ec2"; c.SubjectID = "ami-0123456789abcdef0" },
+		"host_with_digest": func(c *FixtureContext) {
+			c.SubjectKind = "host"
+			c.SubjectID = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		},
+		"container_image_pinned_ref": func(c *FixtureContext) {
+			c.SubjectKind = "container_image"
+			c.SubjectID = "ghcr.io/org/app@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -225,6 +236,63 @@ func TestFixtureEnvelopesRejectInvalidSubjectContext(t *testing.T) {
 				t.Fatalf("SPDXFixtureEnvelopes() error = nil for %s", name)
 			}
 		})
+	}
+}
+
+func TestValidateAndNormalizeSubjectKindParity(t *testing.T) {
+	t.Parallel()
+
+	validCases := []struct {
+		kind string
+		id   string
+	}{
+		{SubjectKindAMI, "ami-0123ABC_def-0"},
+		{SubjectKindAMI, "arn:aws:ec2:us-east-1:123456789012:image/ami-0123456789abcdef0"},
+		{SubjectKindEC2, "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0"},
+		{SubjectKindEC2Instance, "i-0123456789abcdef0"},
+		{SubjectKindHost, "host-prod-01"},
+		{SubjectKindVMHost, "vm-host-01"},
+		{SubjectKindContainerImage, "sha256:" + strings.Repeat("a", 64)},
+		{SubjectKindContainerImage, "sha384:" + strings.Repeat("b", 96)},
+		{SubjectKindContainerImage, "sha512:" + strings.Repeat("C", 128)},
+	}
+	for _, tc := range validCases {
+		if gotKind, gotID, err := ValidateAndNormalizeSubject(tc.kind, tc.id); err != nil {
+			t.Errorf("ValidateAndNormalizeSubject(%q, %q) error = %v", tc.kind, tc.id, err)
+		} else if gotKind != tc.kind || gotID != tc.id {
+			t.Errorf("ValidateAndNormalizeSubject(%q, %q) = (%q, %q)", tc.kind, tc.id, gotKind, gotID)
+		}
+	}
+
+	const canary = "SECRET-CANARY-4421"
+	invalidCases := []struct {
+		kind string
+		id   string
+	}{
+		{"bad-" + canary, "ami-0123456789abcdef0"},
+		{SubjectKindAMI, "ami-"},
+		{SubjectKindAMI, "ami-bad." + canary},
+		{SubjectKindAMI, "arn:aws:ec2:us-east-1:123456789012:image/ami-"},
+		{SubjectKindAMI, "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0"},
+		{SubjectKindEC2, "i-"},
+		{SubjectKindEC2Instance, "arn:aws:ec2:us-east-1:123456789012:instance/i-"},
+		{SubjectKindEC2Instance, "arn:aws:ec2:us-east-1:123456789012:image/ami-0123456789abcdef0"},
+		{SubjectKindHost, "sha256:" + canary},
+		{SubjectKindVMHost, "sha384:" + canary},
+		{SubjectKindContainerImage, "not-a-digest"},
+		{SubjectKindContainerImage, "md5:d41d8cd98f00b204e9800998ecf8427e"},
+		{SubjectKindContainerImage, "sha256:1234"},
+		{SubjectKindContainerImage, "sha256:" + strings.Repeat("g", 64)},
+	}
+	for _, tc := range invalidCases {
+		_, _, err := ValidateAndNormalizeSubject(tc.kind, tc.id)
+		if err == nil {
+			t.Errorf("ValidateAndNormalizeSubject(%q, %q) error = nil, want failure", tc.kind, tc.id)
+			continue
+		}
+		if strings.Contains(err.Error(), tc.id) || strings.Contains(strings.ToLower(err.Error()), strings.ToLower(canary)) {
+			t.Errorf("ValidateAndNormalizeSubject(%q, %q) error = %q leaked input", tc.kind, tc.id, err)
+		}
 	}
 }
 

@@ -148,8 +148,12 @@ func TestTargetValidateSubjectKindAndID(t *testing.T) {
 		{name: "ec2_instance", kind: "ec2_instance", id: "i-0123456789abcdef0", wantKind: "ec2_instance", wantID: "i-0123456789abcdef0"},
 		{name: "vm_host", kind: "vm_host", id: "vm-host-prod-01", wantKind: "vm_host", wantID: "vm-host-prod-01"},
 		{name: "ami arn", kind: "ami", id: "arn:aws:ec2:us-east-1:123456789012:image/ami-0123456789abcdef0", wantKind: "ami", wantID: "arn:aws:ec2:us-east-1:123456789012:image/ami-0123456789abcdef0"},
+		{name: "ec2 synonym arn", kind: "ec2", id: "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0", wantKind: "ec2", wantID: "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0"},
+		{name: "ec2_instance arn", kind: "ec2_instance", id: "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0", wantKind: "ec2_instance", wantID: "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0"},
 		{name: "container_image digest", kind: "container_image", id: "sha256:1111111111111111111111111111111111111111111111111111111111111111", wantKind: "container_image", wantID: "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
-		{name: "container_image pinned ref", kind: "container_image", id: "ghcr.io/org/app@sha256:1111111111111111111111111111111111111111111111111111111111111111", wantKind: "container_image", wantID: "ghcr.io/org/app@sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+		{name: "container_image sha256 hex digest", kind: "container_image", id: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", wantKind: "container_image", wantID: "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
+		{name: "container_image sha384 digest", kind: "container_image", id: "sha384:" + strings.Repeat("a", 96), wantKind: "container_image", wantID: "sha384:" + strings.Repeat("a", 96)},
+		{name: "container_image sha512 digest", kind: "container_image", id: "sha512:" + strings.Repeat("f", 128), wantKind: "container_image", wantID: "sha512:" + strings.Repeat("f", 128)},
 	}
 
 	for _, tc := range validCases {
@@ -169,31 +173,59 @@ func TestTargetValidateSubjectKindAndID(t *testing.T) {
 	}
 
 	const canary = "CRED-CANARY-9918"
+	const validSHA256 = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	invalidCases := []struct {
-		name     string
-		kind     string
-		id       string
-		wantSub  string
-		noLeakID bool
+		name         string
+		kind         string
+		id           string
+		wantSub      string
+		noLeakCanary bool
+		noLeakKind   bool
 	}{
 		{name: "kind without id", kind: "ami", id: "", wantSub: "subject_kind and subject_id must both be set or both be empty"},
 		{name: "id without kind", kind: "", id: "ami-0123456789abcdef0", wantSub: "subject_kind and subject_id must both be set or both be empty"},
 		{name: "whitespace-only id", kind: "ami", id: "   \t ", wantSub: "subject_kind and subject_id must both be set or both be empty"},
 		{name: "whitespace-only kind", kind: "   ", id: "ami-0123456789abcdef0", wantSub: "subject_kind and subject_id must both be set or both be empty"},
-		{name: "unknown kind", kind: "git_commit", id: "deadbeef", wantSub: "unsupported subject_kind"},
-		{name: "legacy image alias rejected", kind: "image", id: "sha256:1111", wantSub: "unsupported subject_kind"},
+		{name: "unknown kind", kind: "git_commit", id: "deadbeef", wantSub: "unsupported subject_kind", noLeakKind: true},
+		{name: "credential in subject_kind does not leak", kind: "Bearer-" + canary, id: "ami-0123456789abcdef0", wantSub: "unsupported subject_kind", noLeakCanary: true, noLeakKind: true},
+		{name: "legacy image alias rejected", kind: "image", id: "sha256:1111", wantSub: "unsupported subject_kind", noLeakKind: true},
 		{name: "internal space in id", kind: "host", id: "bad host id", wantSub: "whitespace"},
 		{name: "newline in id", kind: "host", id: "host\nid", wantSub: "whitespace"},
 		{name: "tab in id", kind: "vm_host", id: "vm\thost", wantSub: "whitespace"},
 		{name: "control char in id", kind: "vm_host", id: "vm\x00host", wantSub: "whitespace"},
-		{name: "url userinfo in id", kind: "host", id: "https://user:" + canary + "@host.internal/id", wantSub: "subject_id", noLeakID: true},
-		{name: "opaque userinfo in id", kind: "host", id: "svc:" + canary + "@host.internal", wantSub: "subject_id", noLeakID: true},
-		{name: "bare user@host in id", kind: "host", id: "root@" + canary + ".internal", wantSub: "subject_id", noLeakID: true},
-		{name: "query token in id", kind: "ami", id: "ami-0123?token=" + canary, wantSub: "subject_id", noLeakID: true},
-		{name: "fragment in id", kind: "ami", id: "ami-0123#" + canary, wantSub: "subject_id", noLeakID: true},
-		{name: "inline secret assignment in id", kind: "host", id: "secret=" + canary, wantSub: "subject_id", noLeakID: true},
-		{name: "github pat prefix in id", kind: "host", id: "ghp_" + canary, wantSub: "subject_id", noLeakID: true},
+		{name: "url userinfo in id", kind: "host", id: "https://user:" + canary + "@host.internal/id", wantSub: "subject_id", noLeakCanary: true},
+		{name: "opaque userinfo in id", kind: "host", id: "svc:" + canary + "@host.internal", wantSub: "subject_id", noLeakCanary: true},
+		{name: "bare user@host in id", kind: "host", id: "root@" + canary + ".internal", wantSub: "subject_id", noLeakCanary: true},
+		{name: "query token in id", kind: "ami", id: "ami-0123?token=" + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "fragment in id", kind: "ami", id: "ami-0123#" + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "inline secret assignment in id", kind: "host", id: "secret=" + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "github pat prefix in id", kind: "host", id: "ghp_" + canary, wantSub: "subject_id", noLeakCanary: true},
 		{name: "aws access key prefix in id", kind: "host", id: "AKIAIOSFODNN7EXAMPLE", wantSub: "subject_id"},
+		{name: "ami rejects ec2 instance id", kind: "ami", id: "i-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "ami rejects bare prefix", kind: "ami", id: "ami-", wantSub: "subject_id"},
+		{name: "ami rejects ec2 instance arn", kind: "ami", id: "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "ami rejects bare image arn", kind: "ami", id: "arn:aws:ec2:us-east-1:123456789012:image/ami-", wantSub: "subject_id"},
+		{name: "ami rejects non-ami image arn", kind: "ami", id: "arn:aws:ec2:us-east-1:123456789012:image/not-an-ami", wantSub: "subject_id"},
+		{name: "ami rejects invalid token chars without leaking", kind: "ami", id: "ami-bad." + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "ec2 rejects ami id", kind: "ec2", id: "ami-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "ec2_instance rejects ami id", kind: "ec2_instance", id: "ami-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "ec2 rejects bare prefix", kind: "ec2", id: "i-", wantSub: "subject_id"},
+		{name: "ec2_instance rejects bare prefix", kind: "ec2_instance", id: "i-", wantSub: "subject_id"},
+		{name: "ec2 rejects ami arn", kind: "ec2", id: "arn:aws:ec2:us-east-1:123456789012:image/ami-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "ec2_instance rejects bare instance arn", kind: "ec2_instance", id: "arn:aws:ec2:us-east-1:123456789012:instance/i-", wantSub: "subject_id"},
+		{name: "ec2_instance rejects non-instance arn without leaking", kind: "ec2_instance", id: "arn:aws:ec2:us-east-1:123456789012:instance/bad-" + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "host rejects sha256 digest", kind: "host", id: validSHA256, wantSub: "subject_id"},
+		{name: "host rejects uppercase sha384 digest without leaking", kind: "host", id: "SHA384:" + canary, wantSub: "subject_id", noLeakCanary: true},
+		{name: "vm_host rejects sha512 digest", kind: "vm_host", id: "sha512:" + strings.Repeat("f", 128), wantSub: "subject_id"},
+		{name: "vm_host rejects short sha256 digest", kind: "vm_host", id: "sha256:1111", wantSub: "subject_id"},
+		{name: "container_image rejects pinned image ref", kind: "container_image", id: "ghcr.io/org/app@" + validSHA256, wantSub: "subject_id"},
+		{name: "container_image rejects pinned image ref without leaking", kind: "container_image", id: "ghcr.io/org/" + canary + "@" + validSHA256, wantSub: "subject_id", noLeakCanary: true},
+		{name: "container_image rejects tagged ref", kind: "container_image", id: "ghcr.io/org/app:v1.0.0", wantSub: "subject_id"},
+		{name: "container_image rejects ami id", kind: "container_image", id: "ami-0123456789abcdef0", wantSub: "subject_id"},
+		{name: "container_image rejects bare sha256 prefix", kind: "container_image", id: "sha256:", wantSub: "subject_id"},
+		{name: "container_image rejects short sha256 digest", kind: "container_image", id: "sha256:1111", wantSub: "subject_id"},
+		{name: "container_image rejects non-hex sha256 digest", kind: "container_image", id: "sha256:" + strings.Repeat("z", 64), wantSub: "subject_id"},
+		{name: "container_image rejects unsupported md5 digest", kind: "container_image", id: "md5:d41d8cd98f00b204e9800998ecf8427e", wantSub: "subject_id"},
 	}
 
 	for _, tc := range invalidCases {
@@ -209,8 +241,17 @@ func TestTargetValidateSubjectKindAndID(t *testing.T) {
 			if !strings.Contains(err.Error(), tc.wantSub) {
 				t.Errorf("validate() error = %q, want substring %q", err, tc.wantSub)
 			}
-			if tc.noLeakID && strings.Contains(err.Error(), canary) {
+			if tc.noLeakCanary && (strings.Contains(err.Error(), canary) || strings.Contains(strings.ToLower(err.Error()), strings.ToLower(canary))) {
+				t.Errorf("validate() error = %q leaked canary value", err)
+			}
+			if trimmedID := strings.TrimSpace(tc.id); trimmedID != "" && strings.Contains(err.Error(), trimmedID) {
 				t.Errorf("validate() error = %q leaked subject_id value", err)
+			}
+			if tc.noLeakKind {
+				trimmedKind := strings.TrimSpace(tc.kind)
+				if strings.Contains(err.Error(), trimmedKind) || strings.Contains(strings.ToLower(err.Error()), strings.ToLower(trimmedKind)) {
+					t.Errorf("validate() error = %q leaked subject_kind value", err)
+				}
 			}
 		})
 	}
