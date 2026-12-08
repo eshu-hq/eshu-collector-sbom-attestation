@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/eshu-hq/eshu-sdk/factschema"
+	sbomv1 "github.com/eshu-hq/eshu-sdk/factschema/sbom/v1"
 )
 
 // SPDXFixtureEnvelopes normalizes one SPDX 2.x JSON document into
@@ -15,9 +18,11 @@ import (
 // only; only attestation or signature evidence promotes a document to
 // verified truth.
 func SPDXFixtureEnvelopes(raw []byte, ctx FixtureContext) ([]Envelope, error) {
-	if err := validateContext(ctx); err != nil {
+	normalizedCtx, err := validateContext(ctx)
+	if err != nil {
 		return nil, err
 	}
+	ctx = normalizedCtx
 	digest := documentDigest(raw)
 	parsed, decodeErr := decodeSPDX(raw)
 	if decodeErr != nil {
@@ -52,6 +57,8 @@ func spdxMalformedEnvelopes(ctx FixtureContext, digest string, parseErr error) [
 	docFact := spdxDocumentEnvelope(ctx, spdxDocumentInput{
 		docID:        docID,
 		docDigest:    digest,
+		subjectKind:  ctx.SubjectKind,
+		subjectID:    ctx.SubjectID,
 		parseStatus:  ParseStatusMalformed,
 		warningCount: 1,
 	})
@@ -67,6 +74,8 @@ type spdxDocumentInput struct {
 	documentName      string
 	subjectDigest     string
 	subjects          []string
+	subjectKind       string
+	subjectID         string
 	parseStatus       ParseStatus
 	componentCount    int
 	depCount          int
@@ -76,6 +85,10 @@ type spdxDocumentInput struct {
 }
 
 func spdxDocumentEnvelope(ctx FixtureContext, input spdxDocumentInput) Envelope {
+	anchors := uniqueSorted(append(
+		nonEmptyStrings(input.docDigest, input.subjectDigest, input.subjectID, input.documentNamespace),
+		input.subjects...,
+	))
 	payload := map[string]any{
 		"document_id":         input.docID,
 		"document_digest":     input.docDigest,
@@ -94,11 +107,39 @@ func spdxDocumentEnvelope(ctx FixtureContext, input spdxDocumentInput) Envelope 
 		"component_count":     input.componentCount,
 		"dependency_count":    input.depCount,
 		"warning_count":       input.warningCount,
-		"correlation_anchors": uniqueSorted(append(
-			nonEmptyStrings(input.docDigest, input.subjectDigest, input.documentNamespace),
-			input.subjects...,
-		)),
+		"correlation_anchors": anchors,
 	}
+	var subjectKindPtr, subjectIDPtr *string
+	if input.subjectKind != "" && input.subjectID != "" {
+		payload["subject_kind"] = input.subjectKind
+		payload["subject_id"] = input.subjectID
+		subjectKindPtr = stringPtr(input.subjectKind)
+		subjectIDPtr = stringPtr(input.subjectID)
+	}
+	mergeContractPayloadNoError(payload, func() (map[string]any, error) {
+		return factschema.EncodeSBOMDocument(sbomv1.Document{
+			DocumentID:         input.docID,
+			DocumentDigest:     stringPtr(input.docDigest),
+			Format:             stringPtr(string(FormatSPDX)),
+			SourceFormat:       stringPtr(string(SourceFormatJSON)),
+			SpecVersion:        stringPtr(strings.TrimSpace(input.specVersion)),
+			DocumentNamespace:  stringPtr(strings.TrimSpace(input.documentNamespace)),
+			DocumentName:       stringPtr(strings.TrimSpace(input.documentName)),
+			SubjectDigest:      stringPtr(strings.TrimSpace(input.subjectDigest)),
+			SubjectDigests:     uniqueSorted(input.subjects),
+			SubjectKind:        subjectKindPtr,
+			SubjectID:          subjectIDPtr,
+			ParseStatus:        stringPtr(string(input.parseStatus)),
+			VerificationStatus: stringPtr(string(VerificationStatusUnset)),
+			VerificationPolicy: stringPtr(""),
+			CreatedAt:          stringPtr(strings.TrimSpace(input.createdAt)),
+			CreatedByTool:      stringPtr(strings.TrimSpace(input.createdBy)),
+			ComponentCount:     intPtr(input.componentCount),
+			DependencyCount:    intPtr(input.depCount),
+			WarningCount:       intPtr(input.warningCount),
+			CorrelationAnchors: anchors,
+		})
+	})
 	stableKey := stableID(SBOMDocumentFactKind, map[string]any{
 		"document_digest": input.docDigest,
 		"document_id":     input.docID,
@@ -132,6 +173,8 @@ func spdxEnvelopes(ctx FixtureContext, digest string, doc spdxDocument) []Envelo
 		documentName:      doc.Name,
 		subjectDigest:     subjectDigest,
 		subjects:          subjects,
+		subjectKind:       ctx.SubjectKind,
+		subjectID:         ctx.SubjectID,
 		parseStatus:       ParseStatusParsed,
 		componentCount:    len(componentResult.components),
 		depCount:          len(depEnvelopes),
@@ -190,6 +233,9 @@ func spdxSubjectWarnings(ctx FixtureContext, docID string, digests []string, amb
 			fmt.Sprintf("spdx document DESCRIBES %d packages with %d distinct subject digests", describedCount, len(digests)))}
 	}
 	if len(digests) == 0 {
+		if IsHostSubjectKind(ctx.SubjectKind) && ctx.SubjectID != "" {
+			return nil
+		}
 		return []Envelope{warningFact(ctx, docID, "subject:missing", WarningReasonMissingSubject,
 			"spdx document parsed without a DESCRIBES subject digest")}
 	}

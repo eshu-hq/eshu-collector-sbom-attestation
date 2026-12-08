@@ -76,6 +76,17 @@ func TestParseSettingsParsesConfiguredTarget(t *testing.T) {
 	if target.MaxBytes != 0 {
 		t.Fatalf("MaxBytes = %d, want 0 (runtime default)", target.MaxBytes)
 	}
+	if target.SubjectKind != "" || target.SubjectID != "" {
+		t.Fatalf("Subject = (%q, %q), want empty when omitted", target.SubjectKind, target.SubjectID)
+	}
+
+	withSubject := testTargetConfig()
+	withSubject["subject_kind"] = " ami "
+	withSubject["subject_id"] = " ami-0123456789abcdef0 "
+	parsedSubject := parseOneTarget(t, withSubject, nil)
+	if parsedSubject.SubjectKind != "ami" || parsedSubject.SubjectID != "ami-0123456789abcdef0" {
+		t.Fatalf("Subject = (%q, %q), want (%q, %q)", parsedSubject.SubjectKind, parsedSubject.SubjectID, "ami", "ami-0123456789abcdef0")
+	}
 }
 
 func TestParseSettingsResolvesCredentialEnvReferences(t *testing.T) {
@@ -216,5 +227,21 @@ func TestParseSettingsRejectsNonStringValues(t *testing.T) {
 	}, nil)
 	if err == nil || !strings.Contains(err.Error(), "scope_id") {
 		t.Fatalf("ParseSettings() error = %v, want scope_id complaint", err)
+	}
+}
+
+func TestParseSettingsRejectsNonStringSubjectFields(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"subject_kind", "subject_id"} {
+		targetMap := testTargetConfig()
+		targetMap[key] = 42
+		_, err := ParseSettings(map[string]any{
+			"collector_instance_id": "sbom-attestation-test",
+			"targets":               []any{targetMap},
+		}, nil)
+		if err == nil || !strings.Contains(err.Error(), key) {
+			t.Fatalf("key %s: ParseSettings() error = %v, want %s complaint", key, err, key)
+		}
 	}
 }

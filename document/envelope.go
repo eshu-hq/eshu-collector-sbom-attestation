@@ -57,17 +57,23 @@ func normalizedObservedAt(observedAt time.Time) time.Time {
 	return observedAt.UTC()
 }
 
-func validateContext(ctx FixtureContext) error {
+func validateContext(ctx FixtureContext) (FixtureContext, error) {
 	if strings.TrimSpace(ctx.ScopeID) == "" {
-		return fmt.Errorf("sbom document fixture scope_id must not be blank")
+		return FixtureContext{}, fmt.Errorf("sbom document fixture scope_id must not be blank")
 	}
 	if strings.TrimSpace(ctx.GenerationID) == "" {
-		return fmt.Errorf("sbom document fixture generation_id must not be blank")
+		return FixtureContext{}, fmt.Errorf("sbom document fixture generation_id must not be blank")
 	}
 	if strings.TrimSpace(ctx.CollectorInstanceID) == "" {
-		return fmt.Errorf("sbom document fixture collector_instance_id must not be blank")
+		return FixtureContext{}, fmt.Errorf("sbom document fixture collector_instance_id must not be blank")
 	}
-	return nil
+	subjectKind, subjectID, err := ValidateAndNormalizeSubject(ctx.SubjectKind, ctx.SubjectID)
+	if err != nil {
+		return FixtureContext{}, fmt.Errorf("sbom document fixture %w", err)
+	}
+	ctx.SubjectKind = subjectKind
+	ctx.SubjectID = subjectID
+	return ctx, nil
 }
 
 func documentDigest(raw []byte) string {

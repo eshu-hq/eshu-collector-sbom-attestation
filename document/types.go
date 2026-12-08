@@ -94,4 +94,9 @@ type FixtureContext struct {
 	SourceURI string
 	// SourceRecordID identifies the document in the originating system.
 	SourceRecordID string
+	// SubjectKind optionally classifies a host, AMI, or explicit container
+	// subject when the source document does not carry a digest subject.
+	SubjectKind string
+	// SubjectID optionally identifies the subject paired with SubjectKind.
+	SubjectID string
 }

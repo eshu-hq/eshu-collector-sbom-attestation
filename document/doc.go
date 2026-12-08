@@ -40,11 +40,16 @@
 //
 // CycloneDX subject digests are derived from metadata.component.hashes.
 // SPDX subject digests are derived from the checksums of packages
-// referenced via DESCRIBES relationships from SPDXRef-DOCUMENT. When zero
-// or more than one distinct subject is found the document fact carries an
-// empty subject_digest and a missing_subject or ambiguous_subject warning
-// is emitted so the reducer can classify the document as unknown_subject
-// or ambiguous_subject.
+// referenced via DESCRIBES relationships from SPDXRef-DOCUMENT. When
+// [FixtureContext.SubjectKind] and [FixtureContext.SubjectID] are configured,
+// they are validated as a pair and emitted on [SBOMDocumentFactKind] alongside
+// the subject ID in correlation_anchors (and omitted when unset). When zero
+// or more than one distinct subject digest is found without a configured host
+// subject, the document fact carries an empty subject_digest and a
+// missing_subject or ambiguous_subject warning is emitted so the reducer can
+// classify the document as unknown_subject or ambiguous_subject; when a host
+// subject kind (ami, host, ec2, ec2_instance, vm_host) and subject_id are
+// configured, missing_subject is not emitted for an absent digest.
 //
 // # Duplicates and unsupported fields
 //

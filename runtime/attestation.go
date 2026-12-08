@@ -45,6 +45,10 @@ func attestationEnvelopes(
 	sourceURI string,
 	sourceRecordID string,
 ) ([]Envelope, error) {
+	subjectKind, subjectID, err := document.ValidateAndNormalizeSubject(target.SubjectKind, target.SubjectID)
+	if err != nil {
+		return nil, err
+	}
 	statementDigest := documentDigest(raw)
 	statementID := statementID(DocumentFormatInToto, sourceRecordID, statementDigest)
 	statement, err := decodeInTotoStatement(raw)
@@ -52,6 +56,8 @@ func attestationEnvelopes(
 		doc := attestationStatementEnvelope(item, target, attestationInput{
 			statementID:     statementID,
 			statementDigest: statementDigest,
+			subjectKind:     subjectKind,
+			subjectID:       subjectID,
 			parseStatus:     parseStatusMalformed,
 			sourceURI:       sourceURI,
 			sourceRecordID:  sourceRecordID,
@@ -67,6 +73,8 @@ func attestationEnvelopes(
 		statementType:   statement.Type,
 		subjectDigest:   subjectDigest,
 		subjectDigests:  subjects,
+		subjectKind:     subjectKind,
+		subjectID:       subjectID,
 		predicateType:   statement.PredicateType,
 		parseStatus:     parseStatusParsed,
 		sourceURI:       sourceURI,
@@ -101,6 +109,8 @@ type attestationInput struct {
 	statementType   string
 	subjectDigest   string
 	subjectDigests  []string
+	subjectKind     string
+	subjectID       string
 	predicateType   string
 	parseStatus     string
 	sourceURI       string
@@ -127,6 +137,13 @@ func attestationStatementEnvelope(
 		"predicate_type":      strings.TrimSpace(input.predicateType),
 		"source_format":       sourceFormatJSON,
 	}
+	var subjectKindPtr, subjectIDPtr *string
+	if input.subjectKind != "" && input.subjectID != "" {
+		payload["subject_kind"] = input.subjectKind
+		payload["subject_id"] = input.subjectID
+		subjectKindPtr = stringPtr(input.subjectKind)
+		subjectIDPtr = stringPtr(input.subjectID)
+	}
 	mergeContractPayloadNoError(payload, func() (map[string]any, error) {
 		return factschema.EncodeAttestationStatement(sbomv1.Statement{
 			StatementID:        input.statementID,
@@ -134,6 +151,8 @@ func attestationStatementEnvelope(
 			PayloadDigest:      stringPtr(input.statementDigest),
 			SubjectDigest:      stringPtr(strings.TrimSpace(input.subjectDigest)),
 			SubjectDigests:     uniqueSorted(input.subjectDigests),
+			SubjectKind:        subjectKindPtr,
+			SubjectID:          subjectIDPtr,
 			ParseStatus:        stringPtr(input.parseStatus),
 			VerificationStatus: stringPtr(""),
 			VerificationPolicy: stringPtr(""),

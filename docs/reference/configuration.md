@@ -21,6 +21,7 @@ Each target uses these keys:
 | `source_uri`, `source_record_id` | Optional provenance labels; sensible values are filled in from the URL and scope when left empty |
 | `provider`, `registry` | Optional labels naming where the document lives |
 | `subject_digest`, `referrer_digest` | Optional digests of the software and document the facts describe |
+| `subject_kind`, `subject_id` | Optional paired subject classification and identifier emitted onto `sbom.document` and `attestation.statement` facts; both must be set together or left empty. Host/AMI kinds (`ami`, `host`, `ec2`, `ec2_instance`, `vm_host`) take non-digest host or AMI identifiers matching their kind (`ami-...` or AMI ARN for `ami`, `i-...` or instance ARN for `ec2`/`ec2_instance`, non-digest host identifiers for `host`/`vm_host`), while `container_image` takes a content digest (`sha256:...`, `sha384:...`, `sha512:...`) |
 | `verification_result`, `verification_policy` | Optional signature-check result and the policy it was checked against |
 | `max_bytes` | Optional size cap for the fetched document. Default 10 MiB; an oversize document fails instead of being cut short |
 | `username_env`, `password_env`, `bearer_token_env` | Optional. Names of environment variables that hold fetch credentials (see below) |
