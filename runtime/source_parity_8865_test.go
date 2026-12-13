@@ -75,6 +75,7 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 			}
 		}
 	}`)
+	signedSLSA, slsaPolicy := parity8865SignedEnvelope(t, slsa)
 	return []parity8865Case{
 		{
 			target: TargetConfig{
@@ -118,11 +119,11 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 				Repository:         "library/parity",
 				SubjectDigest:      testSubjectDigest,
 				ReferrerDigest:     testReferrerDigest,
-				VerificationResult: "passed",
-				VerificationPolicy: "cosign-keyless",
+				VerificationPolicy: "cosign-key",
+				Verification:       slsaPolicy,
 			},
 			generationID: "sbom-attestation:parity-gen-8865-3",
-			body:         slsa,
+			body:         signedSLSA,
 		},
 		{
 			target: TargetConfig{

@@ -16,6 +16,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
 )
@@ -35,6 +36,16 @@ const (
 	// It is retryable: the coordinator may configure it later, and a tight
 	// terminal loop must not spin on it.
 	FailureUnknownScope = "unknown_scope"
+	// FailureReferrerNotFound marks an image with no referrer of the target's
+	// artifact type yet. Retryable: SBOMs and attestations are often
+	// attached after the image is pushed.
+	FailureReferrerNotFound = "referrer_not_found"
+	// FailureAmbiguousReferrer marks several matching referrers with no
+	// single newest one. Terminal until referrer_digest pins one.
+	FailureAmbiguousReferrer = "ambiguous_referrer"
+	// FailureIntegrity marks registry content that did not match its
+	// digest, size, or subject. Terminal: retrying reads the same bytes.
+	FailureIntegrity = "integrity_failure"
 )
 
 // Source error classes for collected failures.
@@ -83,7 +94,7 @@ func (h Handler) getenv(key string) string {
 
 func (h Handler) newSource(config runtime.SourceConfig) (*runtime.ClaimedSource, error) {
 	if config.Provider == nil {
-		config.Provider = HTTPProvider{}
+		config.Provider = HTTPProvider{Now: h.Now, Getenv: h.getenv}
 	}
 	if h.NewSource != nil {
 		return h.NewSource(config)
@@ -145,6 +156,7 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 	h.logLine(map[string]any{
 		"event": "complete", "scope": claim.Scope.ID,
 		"generation": claim.GenerationID, "facts": len(result.Facts), "latency_ms": latency,
+		"freshness_hint": result.Generation.FreshnessHint,
 	})
 	result.Statuses = append(result.Statuses, sdk.Status{
 		Class:           sdk.StatusComplete,
@@ -180,6 +192,14 @@ func (h Handler) failureResult(claim sdk.Claim, started time.Time, err error) sd
 func failureClass(err error) (class string, terminal bool, retryAfter int) {
 	if strings.Contains(err.Error(), "is not configured for collector instance") {
 		return FailureUnknownScope, false, defaultRetryAfterSeconds
+	}
+	switch {
+	case errors.Is(err, ociref.ErrReferrerNotFound):
+		return FailureReferrerNotFound, false, defaultRetryAfterSeconds
+	case errors.Is(err, ociref.ErrAmbiguousReferrer):
+		return FailureAmbiguousReferrer, true, 0
+	case errors.Is(err, ociref.ErrIntegrity):
+		return FailureIntegrity, true, 0
 	}
 	var httpErr transport.HTTPError
 	if errors.As(err, &httpErr) {

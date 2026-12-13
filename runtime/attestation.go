@@ -17,6 +17,7 @@ import (
 	sbomv1 "github.com/eshu-hq/eshu-sdk/factschema/sbom/v1"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )
 
 const (
@@ -49,9 +50,14 @@ func attestationEnvelopes(
 	if err != nil {
 		return nil, err
 	}
-	statementDigest := documentDigest(raw)
+	unwrapped := unwrapAttestation(raw, target.Verification)
+	statementDigest := documentDigest(unwrapped.statement)
 	statementID := statementID(DocumentFormatInToto, sourceRecordID, statementDigest)
-	statement, err := decodeInTotoStatement(raw)
+	var decoded inTotoStatement
+	err = unwrapped.err
+	if err == nil {
+		decoded, err = decodeInTotoStatement(unwrapped.statement)
+	}
 	if err != nil {
 		doc := attestationStatementEnvelope(item, target, attestationInput{
 			statementID:     statementID,
@@ -66,26 +72,30 @@ func attestationEnvelopes(
 		warning := attestationWarningEnvelope(item, target, statementID, sourceURI, sourceRecordID, observedAt, err)
 		return []Envelope{doc, warning}, nil
 	}
-	subjects, subjectDigest := statementSubjectDigests(statement.Subject)
-	envs := []Envelope{attestationStatementEnvelope(item, target, attestationInput{
+	subjects, subjectDigest := statementSubjectDigests(decoded.Subject)
+	input := attestationInput{
 		statementID:     statementID,
 		statementDigest: statementDigest,
-		statementType:   statement.Type,
+		statementType:   decoded.Type,
 		subjectDigest:   subjectDigest,
 		subjectDigests:  subjects,
 		subjectKind:     subjectKind,
 		subjectID:       subjectID,
-		predicateType:   statement.PredicateType,
+		predicateType:   decoded.PredicateType,
 		parseStatus:     parseStatusParsed,
 		sourceURI:       sourceURI,
 		sourceRecordID:  sourceRecordID,
 		observedAt:      observedAt,
-	})}
+	}
+	envs := []Envelope{attestationStatementEnvelope(item, target, input)}
 	envs = append(envs, attestationSLSAProvenanceEnvelopes(
-		item, target, statement, statementID, statementDigest, sourceURI, sourceRecordID, observedAt,
+		item, target, decoded, statementID, statementDigest, sourceURI, sourceRecordID, observedAt,
 	)...)
-	if target.VerificationResult != "" || target.VerificationPolicy != "" {
-		envs = append(envs, attestationVerificationEnvelope(item, target, statementID, statementDigest, sourceURI, sourceRecordID, observedAt))
+	if result := unwrapped.verification; result != nil {
+		envs = append(envs, attestationVerificationEnvelope(item, target, *result, statementID, statementDigest, sourceURI, sourceRecordID, observedAt))
+		if result.Status == sigverify.StatusFailed {
+			envs = append(envs, verificationWarningEnvelope(item, target, statementID, sourceURI, sourceRecordID, observedAt, result.Reason))
+		}
 	}
 	return envs, nil
 }
@@ -167,41 +177,6 @@ func attestationStatementEnvelope(
 		"statement_id":     input.statementID,
 	})
 	return runtimeEnvelope(item, target, document.AttestationStatementFactKind, stableKey, input.sourceRecordID, input.sourceURI, input.observedAt, payload)
-}
-
-func attestationVerificationEnvelope(
-	item workItem,
-	target TargetConfig,
-	statementID string,
-	statementDigest string,
-	sourceURI string,
-	sourceRecordID string,
-	observedAt time.Time,
-) Envelope {
-	payload := map[string]any{
-		"statement_id":         statementID,
-		"statement_digest":     statementDigest,
-		"verification_result":  strings.TrimSpace(target.VerificationResult),
-		"verification_status":  strings.TrimSpace(target.VerificationResult),
-		"verification_policy":  strings.TrimSpace(target.VerificationPolicy),
-		"verification_subject": strings.TrimSpace(target.SubjectDigest),
-	}
-	mergeContractPayloadNoError(payload, func() (map[string]any, error) {
-		return factschema.EncodeAttestationSignatureVerification(sbomv1.SignatureVerification{
-			StatementID:         statementID,
-			StatementDigest:     stringPtr(statementDigest),
-			VerificationResult:  stringPtr(strings.TrimSpace(target.VerificationResult)),
-			VerificationStatus:  stringPtr(strings.TrimSpace(target.VerificationResult)),
-			VerificationPolicy:  stringPtr(strings.TrimSpace(target.VerificationPolicy)),
-			VerificationSubject: stringPtr(strings.TrimSpace(target.SubjectDigest)),
-		})
-	})
-	stableKey := stableID(document.AttestationSignatureVerificationFactKind, map[string]any{
-		"statement_id":        statementID,
-		"verification_policy": target.VerificationPolicy,
-		"verification_result": target.VerificationResult,
-	})
-	return runtimeEnvelope(item, target, document.AttestationSignatureVerificationFactKind, stableKey, sourceRecordID, sourceURI, observedAt, payload)
 }
 
 func attestationWarningEnvelope(

@@ -761,24 +761,6 @@
       "generation_id": "sbom-attestation:parity-gen-8865-3",
       "envelopes": [
         {
-          "fact_kind": "attestation.signature_verification",
-          "stable_key": "3888c5f76f4ff200ce2aae63ca0ee6f234887492b2904c28832047634cc31fa1",
-          "schema_version": "1.1.0",
-          "collector_kind": "sbom_attestation",
-          "fencing_token": 7,
-          "source_confidence": "reported",
-          "source_uri": "https://registry.example.test",
-          "source_record_id": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
-          "payload": {
-            "statement_digest": "sha256:d60871f58d919374559e33286550dcbd252926e6b307e36499ca0d633a77af78",
-            "statement_id": "8f3fbca071a2c48a7a442fb1514f8da8edb64ad175ecd27fc57cbdc54c26cc17",
-            "verification_policy": "cosign-keyless",
-            "verification_result": "passed",
-            "verification_status": "passed",
-            "verification_subject": "sha256:1111111111111111111111111111111111111111111111111111111111111111"
-          }
-        },
-        {
           "fact_kind": "attestation.slsa_provenance",
           "stable_key": "3dd8735354e04b4d399353b899ee67472763d3fca0534d53c639b2daac616f5a",
           "schema_version": "1.1.0",
@@ -791,6 +773,26 @@
             "builder_id": "https://github.com/actions/runner/v1",
             "predicate_type": "https://slsa.dev/provenance/v1",
             "statement_id": "8f3fbca071a2c48a7a442fb1514f8da8edb64ad175ecd27fc57cbdc54c26cc17"
+          }
+        },
+        {
+          "fact_kind": "attestation.signature_verification",
+          "stable_key": "59a0da731e20c893deb502c04754b06b391f6a10b356eb4dbe657408294bdaa4",
+          "schema_version": "1.1.0",
+          "collector_kind": "sbom_attestation",
+          "fencing_token": 7,
+          "source_confidence": "reported",
+          "source_uri": "https://registry.example.test",
+          "source_record_id": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "payload": {
+            "dsse_envelope_verified": true,
+            "statement_digest": "sha256:d60871f58d919374559e33286550dcbd252926e6b307e36499ca0d633a77af78",
+            "statement_id": "8f3fbca071a2c48a7a442fb1514f8da8edb64ad175ecd27fc57cbdc54c26cc17",
+            "verification_policy": "cosign-key",
+            "verification_result": "passed",
+            "verification_status": "passed",
+            "verification_subject": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "verifier_identity": "sha256:bfb6fbbeaf3ade34a12cf33dc7e44f97431e94b76371c8fa3eac3c07a4e72b8d"
           }
         },
         {

@@ -11,7 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/urlredact"
 )
 
@@ -22,14 +24,32 @@ const defaultFetchTimeout = 30 * time.Second
 // header must not flow into the snapshot.
 const maxMediaTypeLength = 128
 
-// HTTPProvider fetches explicitly configured SBOM and attestation documents
-// over HTTPS. It implements runtime.DocumentProvider for the standalone
-// image, which serves configured_source targets only: oci_referrer discovery
-// stays core-side, and ParseSettings already rejects it at admission, so the
-// default branch here is an unreachable safety net, never a silent skip.
+// HTTPProvider fetches SBOM and attestation documents. It implements
+// runtime.DocumentProvider: configured_source targets are one HTTPS GET of
+// the configured URL; oci_referrer targets go through ociref, which discovers
+// the subject's referrer, authenticates (bearer challenge, Basic, or ECR),
+// and verifies every manifest and blob digest. Any other source type is
+// refused, never silently skipped.
 type HTTPProvider struct {
 	HTTPClient *http.Client
 	Now        func() time.Time
+	// Getenv resolves the AWS credential chain for provider "ecr"; nil
+	// reads the process environment.
+	Getenv func(string) string
+}
+
+// Default accepted OCI referrer artifact types per document format. The
+// in-toto set covers bare statements, DSSE envelopes, and Sigstore bundles
+// (any bundle version: parameters after ";" are ignored when matching).
+var defaultArtifactTypes = map[runtime.DocumentFormat][]string{
+	runtime.DocumentFormatCycloneDX: {"application/vnd.cyclonedx+json"},
+	runtime.DocumentFormatSPDX:      {"application/spdx+json"},
+	runtime.DocumentFormatInToto: {
+		"application/vnd.in-toto+json",
+		"application/vnd.dsse.envelope.v1+json",
+		"application/vnd.dev.sigstore.bundle.v0.3+json",
+		"application/vnd.dev.sigstore.bundle+json",
+	},
 }
 
 // FetchDocument fetches one configured document URL with the target's
@@ -41,9 +61,61 @@ func (p HTTPProvider) FetchDocument(ctx context.Context, target runtime.TargetCo
 	switch target.SourceType {
 	case runtime.SourceTypeConfigured:
 		return p.fetchURL(ctx, target, target.DocumentURL)
+	case runtime.SourceTypeOCIReferrer:
+		return p.fetchReferrer(ctx, target)
 	default:
-		return runtime.Document{}, fmt.Errorf("standalone image does not serve source_type %q (configured_source only)", target.SourceType)
+		return runtime.Document{}, fmt.Errorf("unsupported source_type %q", target.SourceType)
 	}
+}
+
+// fetchReferrer fetches one OCI referrer document. The record ID is the
+// referrer manifest digest, so facts stay keyed to the exact artifact read.
+func (p HTTPProvider) fetchReferrer(ctx context.Context, target runtime.TargetConfig) (runtime.Document, error) {
+	client := ociref.Client{HTTPClient: p.client(), Getenv: p.Getenv, Now: p.Now}
+	result, err := client.Fetch(ctx, ociref.Request{
+		Provider:       target.Provider,
+		Registry:       target.Registry,
+		Repository:     target.Repository,
+		SubjectDigest:  target.SubjectDigest,
+		ReferrerDigest: target.ReferrerDigest,
+		ArtifactTypes:  artifactTypes(target),
+		Username:       target.Username,
+		Password:       target.Password,
+		BearerToken:    target.BearerToken,
+		Region:         target.Region,
+		AWS: ociref.AWSCredentials{
+			AccessKeyID:     target.AWSAccessKeyID,
+			SecretAccessKey: target.AWSSecretAccessKey,
+			SessionToken:    target.AWSSessionToken,
+		},
+		MaxBytes: target.MaxBytes,
+	})
+	if err != nil {
+		return runtime.Document{}, fmt.Errorf("oci referrer: %w", err)
+	}
+	return runtime.Document{
+		Body:           result.Body,
+		SourceURI:      result.SourceURI,
+		SourceRecordID: result.ManifestDigest,
+		MediaType:      boundedMediaType(result.MediaType),
+		ObservedAt:     p.observedAt(),
+	}, nil
+}
+
+// artifactTypes is the target's explicit artifact_type, else the format's
+// defaults.
+func artifactTypes(target runtime.TargetConfig) []string {
+	if explicit := strings.TrimSpace(target.ArtifactType); explicit != "" {
+		return []string{explicit}
+	}
+	return defaultArtifactTypes[target.DocumentFormat]
+}
+
+func (p HTTPProvider) observedAt() time.Time {
+	if p.Now != nil {
+		return p.Now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig, rawURL string) (runtime.Document, error) {
@@ -59,11 +131,13 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 		return runtime.Document{}, sourceHTTPTransportError("sbom_attestation", err)
 	}
 	request.Header.Set("Accept", "application/json")
-	if target.Username != "" || target.Password != "" {
-		request.SetBasicAuth(target.Username, target.Password)
-	}
-	if target.BearerToken != "" {
+	// Validation admits at most one credential shape, so exactly one of
+	// these sets Authorization.
+	switch {
+	case target.BearerToken != "":
 		request.Header.Set("Authorization", "Bearer "+target.BearerToken)
+	case target.Username != "" || target.Password != "":
+		request.SetBasicAuth(target.Username, target.Password)
 	}
 	response, err := p.client().Do(request)
 	if err != nil {
@@ -81,22 +155,18 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 	if err != nil {
 		return runtime.Document{}, sourceHTTPDecodeError("sbom_attestation", err)
 	}
-	observedAt := time.Now().UTC()
-	if p.Now != nil {
-		observedAt = p.Now().UTC()
-	}
 	return runtime.Document{
 		Body:           body,
 		SourceURI:      trimmed,
 		SourceRecordID: "",
 		MediaType:      boundedMediaType(response.Header.Get("Content-Type")),
-		ObservedAt:     observedAt,
+		ObservedAt:     p.observedAt(),
 	}, nil
 }
 
 func (p HTTPProvider) client() *http.Client {
 	if p.HTTPClient != nil {
-		return p.HTTPClient
+		return transport.WithSafeRedirects(p.HTTPClient)
 	}
 	return defaultSourceHTTPClient(defaultFetchTimeout)
 }

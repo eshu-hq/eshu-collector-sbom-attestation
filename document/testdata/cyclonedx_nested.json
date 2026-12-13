@@ -1,0 +1,48 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:00000000-0000-4000-8000-000000000048",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "container",
+      "bom-ref": "app",
+      "name": "registry.example.test/app",
+      "hashes": [{"alg": "SHA-256", "content": "1111111111111111111111111111111111111111111111111111111111111111"}],
+      "components": [
+        {"type": "application", "bom-ref": "app-bin", "name": "app-bin", "version": "2.0.0", "purl": "pkg:generic/app-bin@2.0.0"}
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "library", "bom-ref": "pkg-a", "name": "a", "version": "1.0.0", "purl": "pkg:npm/a@1.0.0",
+      "components": [
+        {
+          "type": "library", "bom-ref": "pkg-a-inner", "name": "a-inner", "version": "1.1.0", "purl": "pkg:npm/a-inner@1.1.0",
+          "components": [
+            {"type": "library", "bom-ref": "pkg-a-deep", "name": "a-deep", "version": "1.2.0", "purl": "pkg:npm/a-deep@1.2.0"}
+          ]
+        }
+      ]
+    },
+    {"type": "library", "bom-ref": "pkg-b", "name": "b", "version": "3.0.0", "purl": "pkg:npm/b@3.0.0"}
+  ],
+  "dependencies": [
+    {
+      "ref": "app",
+      "dependsOn": ["pkg-a"],
+      "dependencies": [
+        {
+          "ref": "pkg-a",
+          "dependsOn": ["pkg-a-inner"],
+          "dependencies": [
+            {"ref": "pkg-a-inner", "dependsOn": ["pkg-a-deep", "app"]}
+          ]
+        },
+        {"ref": "pkg-b"}
+      ]
+    },
+    {"ref": "pkg-a", "dependsOn": ["pkg-a-inner"]}
+  ]
+}

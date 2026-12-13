@@ -29,7 +29,7 @@ type cycloneDXComponentResult struct {
 func cycloneDXComponentEnvelopes(
 	ctx FixtureContext,
 	docID string,
-	components []cycloneDXComponent,
+	components []flatCycloneDXComponent,
 ) cycloneDXComponentResult {
 	componentEnvelopes := make([]Envelope, 0, len(components))
 	externalRefEnvelopes := make([]Envelope, 0)
@@ -37,10 +37,11 @@ func cycloneDXComponentEnvelopes(
 	identitySeen := make(map[string]string, len(components))
 	warnings := make([]Envelope, 0)
 
-	for i, comp := range components {
+	for _, flat := range components {
+		comp := flat.component
 		identifier := strings.TrimSpace(comp.BOMRef)
 		if identifier == "" {
-			identifier = fmt.Sprintf("component[%d]", i)
+			identifier = flat.fallbackID
 		}
 		purl := strings.TrimSpace(comp.PURL)
 		name := strings.TrimSpace(comp.Name)
@@ -194,34 +195,6 @@ func cycloneDXExternalRefEnvelopes(ctx FixtureContext, docID, componentID string
 		out = append(out, externalReferenceFact(ctx, docID, componentID, refType, refURL, ""))
 	}
 	return sortExternalRefEnvelopes(out)
-}
-
-func cycloneDXDependencyEnvelopes(
-	ctx FixtureContext,
-	docID string,
-	deps []cycloneDXDependency,
-	index map[string]componentIndexEntry,
-) ([]Envelope, []Envelope) {
-	envelopes := make([]Envelope, 0)
-	warnings := make([]Envelope, 0)
-	for _, dep := range deps {
-		fromID, fromOK := lookupComponent(index, dep.Ref)
-		if !fromOK {
-			warnings = append(warnings, warningFact(ctx, docID, "dependency:"+dep.Ref, WarningReasonUnattachedRelationship,
-				fmt.Sprintf("cyclonedx dependency ref %q does not resolve to a known component", dep.Ref)))
-			continue
-		}
-		for _, target := range dep.DependsOn {
-			toID, ok := lookupComponent(index, target)
-			if !ok {
-				warnings = append(warnings, warningFact(ctx, docID, "dependency:"+dep.Ref+"->"+target, WarningReasonUnattachedRelationship,
-					fmt.Sprintf("cyclonedx dependency target %q does not resolve to a known component", target)))
-				continue
-			}
-			envelopes = append(envelopes, dependencyFact(ctx, docID, fromID, toID, "DEPENDS_ON", "cyclonedx.dependency"))
-		}
-	}
-	return envelopes, warnings
 }
 
 func lookupComponent(index map[string]componentIndexEntry, ref string) (string, bool) {

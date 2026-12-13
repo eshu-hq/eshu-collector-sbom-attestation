@@ -4,7 +4,11 @@
 package runtime
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -59,11 +63,48 @@ func ToSDKResult(claim sdkcollector.Claim, snap CollectedSnapshot) (sdkcollector
 		State:           sdkcollector.ResultComplete,
 		Claim:           claim,
 		Generation: sdkcollector.Generation{
-			ID:         snap.Generation.GenerationID,
-			ObservedAt: snap.Generation.ObservedAt,
+			ID:            snap.Generation.GenerationID,
+			ObservedAt:    snap.Generation.ObservedAt,
+			FreshnessHint: freshnessHint(facts),
 		},
 		Facts: facts,
 	}, nil
+}
+
+// freshnessHint is a deterministic content digest of the emitted facts,
+// "sha256:<hex>": for each fact its kind, schema version, stable key,
+// confidence, source URI and record ID, and canonical payload JSON, sorted.
+// Claim- and clock-scoped values (generation ID, fencing token, observation
+// time) are excluded, so re-collecting an unchanged document yields the same
+// hint and any content change yields a new one. No facts means no hint.
+func freshnessHint(facts []sdkcollector.Fact) string {
+	if len(facts) == 0 {
+		return ""
+	}
+	lines := make([]string, 0, len(facts))
+	for _, fact := range facts {
+		payload, err := json.Marshal(fact.Payload)
+		if err != nil {
+			// A payload that cannot be encoded cannot be compared; no hint
+			// is safer than a hint that hides a change.
+			return ""
+		}
+		record, err := json.Marshal([]string{
+			fact.Kind, fact.SchemaVersion, fact.StableKey, string(fact.SourceConfidence),
+			fact.SourceRef.URI, fact.SourceRef.RecordID, string(payload),
+		})
+		if err != nil {
+			return ""
+		}
+		lines = append(lines, string(record))
+	}
+	sort.Strings(lines)
+	sum := sha256.New()
+	for _, line := range lines {
+		sum.Write([]byte(line))
+		sum.Write([]byte{'\n'})
+	}
+	return "sha256:" + hex.EncodeToString(sum.Sum(nil))
 }
 
 // ExhaustedResult builds the batch-drained result: complete with zero facts.

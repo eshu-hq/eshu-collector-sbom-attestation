@@ -117,7 +117,7 @@ func DefaultHTTPClient(timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
 	}
-	return &http.Client{Timeout: timeout}
+	return &http.Client{Timeout: timeout, CheckRedirect: SafeCheckRedirect}
 }
 
 // ParseRetryAfter parses a Retry-After seconds or HTTP-date header value.

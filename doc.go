@@ -12,6 +12,8 @@
 //
 // Claim flow: Handler parses the request config into a runtime.SourceConfig,
 // serves the named scope through runtime.ClaimedSource, and converts the
-// snapshot with runtime.ToSDKResult. Document parsing stays in document/,
-// source redaction in urlredact/, and stable identity in packageidentity/.
+// snapshot with runtime.ToSDKResult. HTTPProvider serves configured_source
+// targets over HTTPS and oci_referrer targets through ociref/. Document
+// parsing stays in document/, signature verification in sigverify/, source
+// redaction in urlredact/, and stable identity in packageidentity/.
 package collector

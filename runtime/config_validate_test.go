@@ -79,11 +79,10 @@ func TestTargetValidateOCIRequiresFields(t *testing.T) {
 		ReferrerDigest: "sha256:2222",
 	}
 	for field, blank := range map[string]func(*TargetConfig){
-		"provider":        func(t *TargetConfig) { t.Provider = "" },
-		"registry":        func(t *TargetConfig) { t.Registry = "" },
-		"repository":      func(t *TargetConfig) { t.Repository = "" },
-		"subject_digest":  func(t *TargetConfig) { t.SubjectDigest = "" },
-		"referrer_digest": func(t *TargetConfig) { t.ReferrerDigest = "" },
+		"provider":       func(t *TargetConfig) { t.Provider = "" },
+		"registry":       func(t *TargetConfig) { t.Registry = "" },
+		"repository":     func(t *TargetConfig) { t.Repository = "" },
+		"subject_digest": func(t *TargetConfig) { t.SubjectDigest = "" },
 	} {
 		target := base
 		blank(&target)
@@ -92,6 +91,30 @@ func TestTargetValidateOCIRequiresFields(t *testing.T) {
 		} else if !strings.Contains(err.Error(), field) {
 			t.Errorf("validate() without %s error = %q, want the field named", field, err)
 		}
+	}
+}
+
+// TestTargetValidateOCIReferrerDigestIsOptional proves a referrer target
+// without a pinned referrer_digest validates: the provider discovers it from
+// the subject's referrers instead.
+func TestTargetValidateOCIReferrerDigestIsOptional(t *testing.T) {
+	t.Parallel()
+	target := TargetConfig{
+		ScopeID:        "sbom://attestation/discover",
+		SourceType:     SourceTypeOCIReferrer,
+		ArtifactKind:   ArtifactKindSBOM,
+		DocumentFormat: DocumentFormatCycloneDX,
+		Provider:       "ghcr",
+		Registry:       "ghcr.io",
+		Repository:     "example-org/app",
+		SubjectDigest:  "sha256:1111",
+	}
+	got, err := target.validate()
+	if err != nil {
+		t.Fatalf("validate() error = %v", err)
+	}
+	if got.SourceRecordID != target.ScopeID {
+		t.Fatalf("SourceRecordID = %q, want the scope fallback until discovery names the referrer", got.SourceRecordID)
 	}
 }
 

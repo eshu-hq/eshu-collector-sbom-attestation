@@ -98,14 +98,14 @@ func TestFetchDocumentRejectsCredentialBearingURL(t *testing.T) {
 	}
 }
 
-func TestFetchDocumentRejectsOCIReferrer(t *testing.T) {
+func TestFetchDocumentRejectsUnknownSourceType(t *testing.T) {
 	t.Parallel()
 
 	target := configuredTarget("sbom://configured/example", "https://sbom.example.com/sbom.json")
-	target.SourceType = runtime.SourceTypeOCIReferrer
+	target.SourceType = "carrier_pigeon"
 	_, err := HTTPProvider{}.FetchDocument(context.Background(), target)
-	if err == nil || !strings.Contains(err.Error(), "configured_source only") {
-		t.Fatalf("FetchDocument() error = %v, want configured_source-only refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "unsupported source_type") {
+		t.Fatalf("FetchDocument() error = %v, want unsupported source_type refusal", err)
 	}
 }
 
@@ -185,4 +185,77 @@ func TestFetchDocumentRequiresURL(t *testing.T) {
 	if err == nil {
 		t.Fatal("FetchDocument() error = nil, want document_url complaint")
 	}
+}
+
+type providerRoundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f providerRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestFetchDocumentEnforcesRedirectSafetyWithCustomClient(t *testing.T) {
+	t.Parallel()
+
+	t.Run("refuses https to http downgrade", func(t *testing.T) {
+		t.Parallel()
+		var sawHTTP bool
+		callerClient := &http.Client{Transport: providerRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Scheme == "http" {
+				sawHTTP = true
+				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: http.NoBody, Request: r}, nil
+			}
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Header:     http.Header{"Location": {"http://sbom.example/doc.json"}},
+				Body:       http.NoBody,
+				Request:    r,
+			}, nil
+		})}
+		provider := HTTPProvider{HTTPClient: callerClient}
+		target := configuredTarget("sbom://configured/example", "https://sbom.example/doc.json")
+		target.BearerToken = "doc-secret"
+		if _, err := provider.FetchDocument(context.Background(), target); err == nil {
+			t.Fatal("FetchDocument(https -> http) error = nil, want downgrade refusal")
+		}
+		if sawHTTP {
+			t.Fatal("plain http redirect target was contacted")
+		}
+		if callerClient.CheckRedirect != nil {
+			t.Fatal("caller HTTPClient.CheckRedirect was mutated")
+		}
+	})
+
+	t.Run("strips auth on subdomain redirect", func(t *testing.T) {
+		t.Parallel()
+		var gotSubdomainAuth string
+		var hitSubdomain bool
+		callerClient := &http.Client{Transport: providerRoundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "evil.sbom.example" {
+				hitSubdomain = true
+				gotSubdomainAuth = r.Header.Get("Authorization")
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": {"application/json"}},
+					Body:       http.NoBody,
+					Request:    r,
+				}, nil
+			}
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Header:     http.Header{"Location": {"https://evil.sbom.example/doc.json"}},
+				Body:       http.NoBody,
+				Request:    r,
+			}, nil
+		})}
+		provider := HTTPProvider{HTTPClient: callerClient}
+		target := configuredTarget("sbom://configured/example", "https://sbom.example/doc.json")
+		target.BearerToken = "doc-secret"
+		if _, err := provider.FetchDocument(context.Background(), target); err != nil {
+			t.Fatalf("FetchDocument(subdomain redirect) error = %v", err)
+		}
+		if !hitSubdomain {
+			t.Fatal("subdomain redirect target was not contacted")
+		}
+		if gotSubdomainAuth != "" {
+			t.Fatalf("subdomain received Authorization = %q, want empty", gotSubdomainAuth)
+		}
+	})
 }
