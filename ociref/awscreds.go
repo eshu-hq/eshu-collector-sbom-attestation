@@ -89,7 +89,7 @@ func (c Client) webIdentityCredentials(ctx context.Context, tokenFile, roleARN, 
 		return AWSCredentials{}, transport.HTTPError{Provider: "sts", Message: "request failed", Cause: err}
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.authHTTPClient().Do(req)
 	if err != nil {
 		return AWSCredentials{}, transport.HTTPError{Provider: "sts", Message: "request failed", Cause: err}
 	}
@@ -142,7 +142,7 @@ func (c Client) containerCredentials(ctx context.Context, rawURL string) (AWSCre
 	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
 	}
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.authHTTPClient().Do(req)
 	if err != nil {
 		return AWSCredentials{}, transport.HTTPError{Provider: "aws_container_credentials", Message: "request failed", Cause: err}
 	}

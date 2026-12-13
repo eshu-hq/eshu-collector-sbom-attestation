@@ -84,7 +84,7 @@ func HTTPClientWithTLS(timeout time.Duration, options TLSOptions) (*http.Client,
 		timeout = defaultHTTPTimeout
 	}
 	if !options.configured() {
-		return &http.Client{Timeout: timeout}, TLSModeSystem, nil
+		return DefaultHTTPClient(timeout), TLSModeSystem, nil
 	}
 
 	hasCA := strings.TrimSpace(options.CACertPath) != "" || len(options.CACertPEM) > 0
@@ -115,7 +115,7 @@ func HTTPClientWithTLS(timeout time.Duration, options TLSOptions) (*http.Client,
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.TLSClientConfig = tlsConfig
-	return &http.Client{Timeout: timeout, Transport: transport}, mode, nil
+	return &http.Client{Timeout: timeout, Transport: transport, CheckRedirect: SafeCheckRedirect}, mode, nil
 }
 
 // systemCertPool returns a copy of the system root pool, falling back to an

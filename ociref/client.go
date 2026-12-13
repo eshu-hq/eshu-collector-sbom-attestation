@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
 )
 
 // Byte limits for registry reads other than the document blob, which is
@@ -120,7 +122,7 @@ func (c Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	if limit <= 0 {
 		limit = defaultMaxBytes
 	}
-	s := &session{client: c, host: host, repo: repo, provider: req.Provider}
+	s := &session{client: c, host: host, repo: repo, provider: strings.TrimSpace(req.Provider)}
 	if err := s.initAuth(ctx, req); err != nil {
 		return Result{}, err
 	}
@@ -150,6 +152,9 @@ func (c Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	layer, err := pickLayer(manifest.Layers, req.ArtifactTypes)
 	if err != nil {
 		return Result{}, err
+	}
+	if layer.Size < 0 {
+		return Result{}, fmt.Errorf("%w: document layer size %d is negative", ErrIntegrity, layer.Size)
 	}
 	if layer.Size > limit {
 		return Result{}, fmt.Errorf("%w: document layer size %d exceeds max_bytes", ErrTooLarge, layer.Size)
@@ -214,9 +219,16 @@ func parseRegistry(raw string) (string, error) {
 
 func (c Client) httpClient() *http.Client {
 	if c.HTTPClient != nil {
-		return c.HTTPClient
+		return transport.WithSafeRedirects(c.HTTPClient)
 	}
-	return &http.Client{Timeout: defaultTimeout}
+	return transport.DefaultHTTPClient(defaultTimeout)
+}
+
+func (c Client) authHTTPClient() *http.Client {
+	if c.HTTPClient != nil {
+		return transport.WithNoRedirects(c.HTTPClient)
+	}
+	return transport.WithNoRedirects(transport.DefaultHTTPClient(defaultTimeout))
 }
 
 func (c Client) getenv(key string) string {

@@ -123,8 +123,8 @@ func (s *session) nextLink(current, header string) (string, error) {
 			return "", fmt.Errorf("referrers Link header is not a URL")
 		}
 		resolved := base.ResolveReference(ref)
-		if resolved.Scheme != "https" || !strings.EqualFold(resolved.Host, s.host) {
-			return "", errors.New("referrers Link header leaves the registry host")
+		if resolved.Scheme != "https" || !strings.EqualFold(resolved.Host, s.host) || resolved.User != nil {
+			return "", errors.New("referrers Link header leaves the registry host or carries credentials")
 		}
 		return resolved.String(), nil
 	}
@@ -207,6 +207,9 @@ func (s *session) manifest(ctx context.Context, digest string) (imageManifest, e
 func (s *session) blob(ctx context.Context, layer Descriptor, limit int64) ([]byte, error) {
 	if !digestPattern.MatchString(layer.Digest) {
 		return nil, fmt.Errorf("%w: document layer digest is malformed", ErrIntegrity)
+	}
+	if layer.Size < 0 {
+		return nil, fmt.Errorf("%w: document layer size %d is negative", ErrIntegrity, layer.Size)
 	}
 	body, _, err := s.get(ctx, s.registryURL("/blobs/"+layer.Digest), "*/*", limit)
 	if err != nil {

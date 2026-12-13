@@ -107,14 +107,27 @@ func (s *session) authorize(req *http.Request) {
 	}
 }
 
+// trustedTokenAuthHosts maps registry authorities whose official token service
+// lives on a separate host to that allowlisted auth authority.
+var trustedTokenAuthHosts = map[string]string{
+	"registry-1.docker.io": "auth.docker.io",
+	"index.docker.io":      "auth.docker.io",
+	"docker.io":            "auth.docker.io",
+}
+
 // answerChallenge handles a 401: Bearer challenges exchange (optionally
-// Basic-authenticated) credentials for a pull token at an https realm;
-// Basic challenges send the configured username and password.
+// Basic-authenticated, only against the registry's own host or an allowlisted
+// auth host) credentials for a pull token at an https realm; Basic challenges
+// send the configured username and password. ECR registries only use Basic
+// AWS:<token> and never perform Bearer token exchange.
 func (s *session) answerChallenge(ctx context.Context, header string) error {
 	s.exchanged = true
 	scheme, params := parseChallenge(header)
 	switch scheme {
 	case "bearer":
+		if strings.EqualFold(strings.TrimSpace(s.provider), ProviderECR) {
+			return transport.HTTPError{Provider: registryProvider, StatusCode: http.StatusUnauthorized, Message: "ecr registry must not use bearer token exchange"}
+		}
 		if s.bearer != "" {
 			return transport.HTTPError{Provider: registryProvider, StatusCode: http.StatusUnauthorized, Message: "configured bearer token rejected"}
 		}
@@ -135,6 +148,9 @@ func (s *session) answerChallenge(ctx context.Context, header string) error {
 }
 
 func (s *session) exchangeToken(ctx context.Context, params map[string]string) (string, error) {
+	if strings.EqualFold(strings.TrimSpace(s.provider), ProviderECR) {
+		return "", transport.HTTPError{Provider: registryProvider, StatusCode: http.StatusUnauthorized, Message: "ecr registry must not use bearer token exchange"}
+	}
 	realm, err := url.Parse(params["realm"])
 	if err != nil || !strings.EqualFold(realm.Scheme, "https") || realm.Host == "" || realm.User != nil {
 		return "", errors.New("registry token realm must be an https URL without credentials")
@@ -149,10 +165,10 @@ func (s *session) exchangeToken(ctx context.Context, params map[string]string) (
 	if err != nil {
 		return "", transport.HTTPError{Provider: "oci_token", Message: "request failed", Cause: err}
 	}
-	if s.username != "" {
+	if s.username != "" && s.trustedTokenRealm(realm) {
 		req.SetBasicAuth(s.username, s.password)
 	}
-	resp, err := s.client.httpClient().Do(req)
+	resp, err := s.client.authHTTPClient().Do(req)
 	if err != nil {
 		return "", transport.HTTPError{Provider: "oci_token", Message: "request failed", Cause: err}
 	}
@@ -231,6 +247,21 @@ func readResponse(resp *http.Response, provider string, limit int64) ([]byte, er
 		return nil, fmt.Errorf("%w: %s response exceeds its %d byte limit", ErrTooLarge, provider, limit)
 	}
 	return body, nil
+}
+
+func (s *session) trustedTokenRealm(realm *url.URL) bool {
+	if strings.EqualFold(strings.TrimSpace(s.provider), ProviderECR) || realm == nil {
+		return false
+	}
+	registryAuthority := transport.CanonicalAuthority("https", s.host)
+	realmAuthority := transport.CanonicalAuthority(realm.Scheme, realm.Host)
+	if registryAuthority == "" || realmAuthority == "" {
+		return false
+	}
+	if registryAuthority == realmAuthority {
+		return true
+	}
+	return trustedTokenAuthHosts[registryAuthority] == realmAuthority
 }
 
 func drain(resp *http.Response) {

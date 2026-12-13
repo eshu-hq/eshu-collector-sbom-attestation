@@ -13,6 +13,7 @@ import (
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/urlredact"
 )
 
@@ -165,7 +166,7 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 
 func (p HTTPProvider) client() *http.Client {
 	if p.HTTPClient != nil {
-		return p.HTTPClient
+		return transport.WithSafeRedirects(p.HTTPClient)
 	}
 	return defaultSourceHTTPClient(defaultFetchTimeout)
 }

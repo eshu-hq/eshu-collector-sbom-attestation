@@ -60,7 +60,7 @@ func (c Client) ecrPassword(ctx context.Context, host string, req Request) (stri
 	httpReq.Header.Set("Content-Type", "application/x-amz-json-1.1")
 	httpReq.Header.Set("X-Amz-Target", ecrTarget)
 	signV4(httpReq, body, creds, region, "ecr", c.now())
-	resp, err := c.httpClient().Do(httpReq)
+	resp, err := c.authHTTPClient().Do(httpReq)
 	if err != nil {
 		return "", transport.HTTPError{Provider: "ecr", Message: "request failed", Cause: err}
 	}
