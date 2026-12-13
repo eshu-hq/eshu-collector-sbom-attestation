@@ -34,7 +34,17 @@
 //   - [SBOMWarningFactKind] — one per parser-level warning
 //     (malformed_document, missing_subject, ambiguous_subject,
 //     duplicate_component_identity, unsupported_field,
-//     component_missing_identity, unattached_relationship).
+//     component_missing_identity, unattached_relationship,
+//     nesting_depth_exceeded).
+//
+// # Nested CycloneDX components
+//
+// CycloneDX components nested under metadata.component.components[] and
+// components[].components[], and dependencies nested under
+// dependencies[].dependencies[], are flattened in document order. Each
+// nested dependency adds a parent-to-child edge. Repeated edges are
+// emitted once, and nesting deeper than 64 levels stops with a
+// nesting_depth_exceeded warning instead of recursing further.
 //
 // # Subject identity
 //

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )
 
 const (
@@ -58,29 +59,46 @@ type SourceConfig struct {
 }
 
 // TargetConfig describes one bounded SBOM or attestation source target.
+//
+// There is deliberately no operator-supplied verification result: the
+// attestation path computes signature verification from Verification and
+// the fetched envelope, so a configured string can never stand in for a
+// cryptographic check.
 type TargetConfig struct {
-	ScopeID            string
-	SourceType         SourceType
-	ArtifactKind       ArtifactKind
-	DocumentFormat     DocumentFormat
-	Provider           string
-	Registry           string
-	RegistryHost       string
-	Region             string
-	AWSProfile         string
-	Repository         string
-	DocumentURL        string
-	SourceURI          string
-	SourceRecordID     string
-	SubjectDigest      string
-	SubjectKind        string `json:"subject_kind,omitempty"`
-	SubjectID          string `json:"subject_id,omitempty"`
-	ReferrerDigest     string
-	VerificationResult string
+	ScopeID        string
+	SourceType     SourceType
+	ArtifactKind   ArtifactKind
+	DocumentFormat DocumentFormat
+	Provider       string
+	Registry       string
+	// Region is the AWS region for provider "ecr"; empty derives it from
+	// the registry host.
+	Region         string
+	Repository     string
+	DocumentURL    string
+	SourceURI      string
+	SourceRecordID string
+	SubjectDigest  string
+	SubjectKind    string `json:"subject_kind,omitempty"`
+	SubjectID      string `json:"subject_id,omitempty"`
+	// ReferrerDigest pins one referrer manifest; empty discovers it from
+	// the subject's referrers.
+	ReferrerDigest string
+	// ArtifactType overrides the accepted OCI referrer artifact type.
+	ArtifactType string
+	// VerificationPolicy labels Verification on emitted results.
 	VerificationPolicy string
-	Username           string
-	Password           string
-	BearerToken        string
+	// Verification is the signature trust policy for attestation targets;
+	// nil verifies nothing (signed envelopes report "unverified").
+	Verification *sigverify.Policy `json:"-"`
+	Username     string
+	Password     string
+	BearerToken  string
+	// AWS* carry explicitly configured ECR credentials; empty falls back to
+	// the AWS SDK default chain the OCI provider supports.
+	AWSAccessKeyID     string `json:"-"`
+	AWSSecretAccessKey string `json:"-"`
+	AWSSessionToken    string `json:"-"`
 	MaxBytes           int64
 }
 
@@ -91,9 +109,7 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 	t.DocumentFormat = DocumentFormat(strings.TrimSpace(string(t.DocumentFormat)))
 	t.Provider = strings.TrimSpace(t.Provider)
 	t.Registry = strings.TrimRight(strings.TrimSpace(t.Registry), "/")
-	t.RegistryHost = strings.TrimRight(strings.TrimSpace(t.RegistryHost), "/")
 	t.Region = strings.TrimSpace(t.Region)
-	t.AWSProfile = strings.TrimSpace(t.AWSProfile)
 	t.Repository = strings.Trim(strings.TrimSpace(t.Repository), "/")
 	t.DocumentURL = strings.TrimSpace(t.DocumentURL)
 	t.SourceURI = strings.TrimSpace(t.SourceURI)
@@ -106,11 +122,14 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 	t.SubjectKind = subjectKind
 	t.SubjectID = subjectID
 	t.ReferrerDigest = strings.TrimSpace(t.ReferrerDigest)
-	t.VerificationResult = strings.TrimSpace(t.VerificationResult)
+	t.ArtifactType = strings.TrimSpace(t.ArtifactType)
 	t.VerificationPolicy = strings.TrimSpace(t.VerificationPolicy)
 	t.Username = strings.TrimSpace(t.Username)
 	t.Password = strings.TrimSpace(t.Password)
 	t.BearerToken = strings.TrimSpace(t.BearerToken)
+	if err := validateAuth(t); err != nil {
+		return TargetConfig{}, err
+	}
 	if t.ScopeID == "" {
 		return TargetConfig{}, fmt.Errorf("scope_id is required")
 	}
@@ -119,6 +138,20 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 	}
 	if err := validateDocumentFormat(t.ArtifactKind, t.DocumentFormat); err != nil {
 		return TargetConfig{}, err
+	}
+	if t.Verification != nil {
+		if t.ArtifactKind != ArtifactKindAttestation {
+			return TargetConfig{}, fmt.Errorf("signature verification applies to attestation targets only")
+		}
+		if err := t.Verification.Validate(); err != nil {
+			return TargetConfig{}, fmt.Errorf("verification: %w", err)
+		}
+		// Copy before labelling so the caller's policy is never mutated.
+		policy := *t.Verification
+		if policy.Name == "" {
+			policy.Name = t.VerificationPolicy
+		}
+		t.Verification = &policy
 	}
 	switch t.SourceType {
 	case SourceTypeConfigured:
@@ -138,9 +171,6 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 		if t.SubjectDigest == "" {
 			return TargetConfig{}, fmt.Errorf("subject_digest is required")
 		}
-		if t.ReferrerDigest == "" {
-			return TargetConfig{}, fmt.Errorf("referrer_digest is required")
-		}
 	default:
 		return TargetConfig{}, fmt.Errorf("unsupported source_type %q", t.SourceType)
 	}
@@ -157,6 +187,23 @@ func (t TargetConfig) validate() (TargetConfig, error) {
 		t.SourceRecordID = firstNonBlank(t.ReferrerDigest, t.DocumentURL, t.ScopeID)
 	}
 	return t, nil
+}
+
+// validateAuth enforces one credential shape per target: a complete
+// username/password pair or a bearer token, never both (the bearer header
+// would silently replace Basic on the wire) and never half a pair.
+func validateAuth(t TargetConfig) error {
+	hasBasic := t.Username != "" || t.Password != ""
+	if hasBasic && t.BearerToken != "" {
+		return fmt.Errorf("configure either username/password or bearer_token, not both")
+	}
+	if hasBasic && (t.Username == "" || t.Password == "") {
+		return fmt.Errorf("username and password must be configured together")
+	}
+	if (t.AWSAccessKeyID == "") != (t.AWSSecretAccessKey == "") {
+		return fmt.Errorf("aws access key ID and secret access key must be configured together")
+	}
+	return nil
 }
 
 func validateArtifactKind(kind ArtifactKind) error {

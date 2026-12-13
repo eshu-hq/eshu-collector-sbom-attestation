@@ -92,10 +92,6 @@ func TestParseSettingsParsesConfiguredTarget(t *testing.T) {
 func TestParseSettingsResolvesCredentialEnvReferences(t *testing.T) {
 	t.Parallel()
 
-	targetMap := testTargetConfig()
-	targetMap["username_env"] = "SBOM_USER"
-	targetMap["password_env"] = "SBOM_PASS"
-	targetMap["bearer_token_env"] = "SBOM_TOKEN"
 	getenv := func(key string) string {
 		return map[string]string{
 			"SBOM_USER":  "svc-user",
@@ -103,9 +99,47 @@ func TestParseSettingsResolvesCredentialEnvReferences(t *testing.T) {
 			"SBOM_TOKEN": "svc-token",
 		}[key]
 	}
-	target := parseOneTarget(t, targetMap, getenv)
-	if target.Username != "svc-user" || target.Password != "svc-pass" || target.BearerToken != "svc-token" {
-		t.Fatalf("credentials = %q/%q/%q", target.Username, target.Password, target.BearerToken)
+	basicMap := testTargetConfig()
+	basicMap["username_env"] = "SBOM_USER"
+	basicMap["password_env"] = "SBOM_PASS"
+	basic := parseOneTarget(t, basicMap, getenv)
+	if basic.Username != "svc-user" || basic.Password != "svc-pass" || basic.BearerToken != "" {
+		t.Fatalf("basic credentials = %q/%q/%q", basic.Username, basic.Password, basic.BearerToken)
+	}
+	bearerMap := testTargetConfig()
+	bearerMap["bearer_token_env"] = "SBOM_TOKEN"
+	bearer := parseOneTarget(t, bearerMap, getenv)
+	if bearer.BearerToken != "svc-token" || bearer.Username != "" {
+		t.Fatalf("bearer credentials = %q/%q", bearer.Username, bearer.BearerToken)
+	}
+}
+
+// TestParseSettingsRejectsBasicAndBearerTogether proves the two auth shapes
+// are mutually exclusive at admission: previously the bearer header silently
+// replaced Basic on the wire.
+func TestParseSettingsRejectsBasicAndBearerTogether(t *testing.T) {
+	t.Parallel()
+	getenv := func(string) string { return "value" }
+	cases := map[string][]string{
+		"basic and bearer": {"username_env", "password_env", "bearer_token_env"},
+		"half basic":       {"username_env"},
+		"password+bearer":  {"password_env", "bearer_token_env"},
+	}
+	for name, keys := range cases {
+		targetMap := testTargetConfig()
+		for _, key := range keys {
+			targetMap[key] = "SOME_VAR"
+		}
+		_, err := ParseSettings(map[string]any{
+			"collector_instance_id": "sbom-attestation-test",
+			"targets":               []any{targetMap},
+		}, getenv)
+		if err == nil {
+			t.Fatalf("%s: ParseSettings() error = nil, want auth rejection", name)
+		}
+		if strings.Contains(err.Error(), "value") {
+			t.Fatalf("%s: error quoted a credential value: %v", name, err)
+		}
 	}
 }
 
@@ -131,7 +165,7 @@ func TestParseSettingsRefusesNamedButUnsetCredentialEnv(t *testing.T) {
 func TestParseSettingsRejectsInlineCredentials(t *testing.T) {
 	t.Parallel()
 
-	for _, key := range []string{"username", "password", "bearer_token"} {
+	for _, key := range []string{"username", "password", "bearer_token", "aws_access_key_id", "aws_secret_access_key", "aws_session_token"} {
 		targetMap := testTargetConfig()
 		targetMap[key] = "inline-secret"
 		_, err := ParseSettings(map[string]any{
@@ -141,20 +175,6 @@ func TestParseSettingsRejectsInlineCredentials(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), key+"_env") {
 			t.Fatalf("key %s: ParseSettings() error = %v, want *_env refusal", key, err)
 		}
-	}
-}
-
-func TestParseSettingsRejectsOCIReferrerTargets(t *testing.T) {
-	t.Parallel()
-
-	targetMap := testTargetConfig()
-	targetMap["source_type"] = "oci_referrer"
-	_, err := ParseSettings(map[string]any{
-		"collector_instance_id": "sbom-attestation-test",
-		"targets":               []any{targetMap},
-	}, nil)
-	if err == nil || !strings.Contains(err.Error(), "oci_referrer") {
-		t.Fatalf("ParseSettings() error = %v, want oci_referrer refusal", err)
 	}
 }
 

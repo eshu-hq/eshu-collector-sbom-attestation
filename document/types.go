@@ -74,6 +74,10 @@ const (
 	// referenced a bom-ref or SPDX ID that did not resolve to a known
 	// component.
 	WarningReasonUnattachedRelationship WarningReason = "unattached_relationship"
+	// WarningReasonNestingDepthExceeded records that a CycloneDX component
+	// or dependency tree nested deeper than the parser's depth cap; the
+	// deeper entries were not projected.
+	WarningReasonNestingDepthExceeded WarningReason = "nesting_depth_exceeded"
 )
 
 // FixtureContext carries the collector boundary fields copied into fixture

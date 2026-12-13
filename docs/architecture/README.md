@@ -8,11 +8,11 @@ That narrowness is the point. The collector can be wrong, slow, or downright bro
 
 ## What it's made of
 
-The code splits along the work itself. `cmd/collector` is the entry point and the seed command. The `document` package parses CycloneDX, SPDX, and in-toto documents into a shared model, `packageidentity` works out package identities and package URLs, and `runtime` fetches the document and builds the SDK result, with HTTP handling under `runtime/transport`. The collector gets no database, graph, queue, lease, workflow, or metrics handle. The host builds the final fact envelope (the wrapper Eshu stores), checks the result, and owns claims and commits.
+The code splits along the work itself. `cmd/collector` is the entry point and the seed command. The `document` package parses CycloneDX, SPDX, and in-toto documents into a shared model, `packageidentity` works out package identities and package URLs, `ociref` discovers and fetches OCI referrers (registry auth, including ECR), `sigverify` unwraps DSSE envelopes and Sigstore bundles and checks their signatures with the Go standard library, and `runtime` fetches the document and builds the SDK result, with HTTP handling under `runtime/transport`. The collector gets no database, graph, queue, lease, workflow, or metrics handle. The host builds the final fact envelope (the wrapper Eshu stores), checks the result, and owns claims and commits.
 
 ## Tech stack
 
-The binary is a static, pure-Go build. The [Dockerfile](../../Dockerfile) compiles `./cmd/collector` with `CGO_ENABLED=0` and `-trimpath` on `golang:1.26.11-alpine`, then copies the result onto a distroless static base (`gcr.io/distroless/static-debian12:nonroot`) with no shell and no package manager. It runs as user `65532`, and the entrypoint serves one claim from stdin by default (`--sdk-stdio`), with `seed --dest DIR` as the self-install path an init container uses.
+The binary is a static, pure-Go build. The [Dockerfile](../../Dockerfile) compiles `./cmd/collector` with `CGO_ENABLED=0` and `-trimpath` on `golang:1.26.12-alpine`, then copies the result onto a distroless static base (`gcr.io/distroless/static-debian12:nonroot`) with no shell and no package manager. It runs as user `65532`, and the entrypoint serves one claim from stdin by default (`--sdk-stdio`), with `seed --dest DIR` as the self-install path an init container uses.
 
 ## Versions it pins
 
@@ -20,9 +20,9 @@ Exact versions from `go.mod`. Please don't substitute another SDK line.
 
 | Module | Version |
 | --- | --- |
-| Go | `1.26.11` |
+| Go | `1.26.12` |
 | `github.com/eshu-hq/eshu-sdk/collector` | `v0.1.0-rc.4` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.19.0.20261208092911-8ac199baf276` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.24` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
-The component ID is `dev.eshu.collector.sbom-attestation`, version `0.1.1`, collector kind `sbom_attestation`. It declares support for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1` over the process adapter, all recorded in [manifest.yaml](../../manifest.yaml). Check that range against your core version before enabling it. A mismatch makes the host refuse the component.
+The component ID is `dev.eshu.collector.sbom-attestation`, version `0.2.0`, collector kind `sbom_attestation`. It declares support for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1` over the process adapter, all recorded in [manifest.yaml](../../manifest.yaml). Check that range against your core version before enabling it. A mismatch makes the host refuse the component.

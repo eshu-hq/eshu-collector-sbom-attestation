@@ -7,7 +7,7 @@ Eshu keeps track of what your software is made of, and this little helper reads 
 What you get:
 
 - CycloneDX and SPDX SBOMs turned into parts, dependency links, and outside references
-- in-toto attestations, including SLSA build history and signature check results
+- in-toto attestations, including SLSA build history, with DSSE and Sigstore signatures checked against your trust policy
 - Warnings as facts, so one messy corner of a document doesn't sink the whole read
 - Every fact labelled with where it came from, at confidence `reported`
 - No database access at all. Eshu's host checks and stores everything
@@ -17,7 +17,7 @@ flowchart LR
   A["Your SBOM or attestation URL"] --> B["This collector"] --> C["Eshu host"] --> D["Eshu core"]
 ```
 
-Reach for it when the documents already exist at known web addresses and you want Eshu to read them on its own schedule. Skip it if you need to build an SBOM from scratch, sign something, or hunt for documents attached to container images.
+Reach for it when the documents already exist, at known web addresses or attached to container images in an OCI registry, and you want Eshu to read them on its own schedule. It can check attestation signatures against a Cosign key or a Sigstore trusted root. Skip it if you need to build an SBOM from scratch or sign something.
 
 ## How Eshu runs it
 

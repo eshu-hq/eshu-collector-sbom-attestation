@@ -8,9 +8,9 @@ Eshu is the core system. A collector is a small helper program: it reads one out
 
 A few words first, since supply-chain talk gets dense fast. An SBOM (software bill of materials) lists the parts inside one piece of software. An attestation is a signed statement about how software was built, and SLSA provenance is the build-history part of that statement: what built it, and from what inputs. A claim is one unit of work Eshu sends the collector.
 
-One run covers one document, named by the claim. The collector fetches that one document over bounded HTTPS and parses it. Only Eshu core may later promote a parsed document to verified truth. This collector only reports what the document says, which is why every fact carries confidence `reported` plus where it came from: source system, scope, generation, a stable key, a cleaned source address, and a source record ID.
+One run covers one document, named by the claim. The collector fetches that one document over bounded HTTPS and parses it. The document comes either from a configured URL or from an OCI registry, where it's attached to a container image as a referrer. Only Eshu core may later promote a parsed document to verified truth. This collector only reports what the document says, which is why every fact carries confidence `reported` plus where it came from: source system, scope, generation, a stable key, a cleaned source address, and a source record ID.
 
-Registry-based discovery stays out of scope on purpose. Finding documents attached to container images (`oci_referrer` targets) is Eshu core's job, and this build refuses such targets at setup instead of silently skipping them, so missing coverage is loud rather than quiet.
+For an `oci_referrer` target the collector asks the registry which documents are attached to one image digest and picks the single match, checking every digest on the way. A signed attestation is unwrapped from its DSSE envelope or Sigstore bundle. When the target carries a trust policy, the signature is checked against a Cosign public key or a Sigstore trusted root, and the result is recorded on an `attestation.signature_verification` fact. The [configuration reference](../reference/configuration.md#oci-referrer-targets) has the details.
 
 ## How a run can end
 
@@ -28,6 +28,6 @@ Say a claim names the scope configured for that document. The collector fetches 
 
 ## What it never does
 
-It never writes, signs, or changes a document, and it stores nothing itself. The host validates and commits. It never follows a document to discover more documents, and it never serves `oci_referrer` targets. It never imports Eshu core internals (`github.com/eshu-hq/eshu/go/internal/...`); `boundary_test.go` fails the build if that changes. And it never puts credentials into facts, logs, source addresses, or status messages, nor promotes a document's claims to verified truth.
+It never writes, signs, or changes a document, and it stores nothing itself. The host validates and commits. It never follows a document to discover more documents. For `oci_referrer` targets it reads only the one image the target names. It never imports Eshu core internals (`github.com/eshu-hq/eshu/go/internal/...`); `boundary_test.go` fails the build if that changes. And it never puts credentials into facts, logs, source addresses, or status messages, nor promotes a document's claims to verified truth.
 
 One more boundary worth knowing: all 8 fact kinds belong to Eshu core, so the host refuses them without a producer grant, which is written permission for this component to publish that kind. Eshu core issues grants. This repository mints none and carries no grant material.

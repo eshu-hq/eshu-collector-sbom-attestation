@@ -98,14 +98,14 @@ func TestFetchDocumentRejectsCredentialBearingURL(t *testing.T) {
 	}
 }
 
-func TestFetchDocumentRejectsOCIReferrer(t *testing.T) {
+func TestFetchDocumentRejectsUnknownSourceType(t *testing.T) {
 	t.Parallel()
 
 	target := configuredTarget("sbom://configured/example", "https://sbom.example.com/sbom.json")
-	target.SourceType = runtime.SourceTypeOCIReferrer
+	target.SourceType = "carrier_pigeon"
 	_, err := HTTPProvider{}.FetchDocument(context.Background(), target)
-	if err == nil || !strings.Contains(err.Error(), "configured_source only") {
-		t.Fatalf("FetchDocument() error = %v, want configured_source-only refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "unsupported source_type") {
+		t.Fatalf("FetchDocument() error = %v, want unsupported source_type refusal", err)
 	}
 }
 

@@ -19,4 +19,16 @@ Supported inputs are SBOM documents in CycloneDX JSON or SPDX JSON, and attestat
 
 All of these kinds belong to Eshu core, so the host refuses them without a producer grant (written permission for this component to publish that kind). Eshu core issues grants. This repository mints none.
 
+An `attestation.signature_verification` fact records what the verifier checked, never the signature, certificate, or envelope bytes. Its `verification_result` is `passed`, `failed`, or `unverified` (a signed statement with no trust policy). It may also carry these optional fields:
+
+| Field | Meaning |
+| --- | --- |
+| `dsse_envelope_verified` | Whether the DSSE signature over the statement verified |
+| `verifier_identity` | The accepted signer: the certificate identity in keyless mode, or `sha256:<hex>` of the public key in key mode |
+| `issuer`, `subject_alternative_name` | The OIDC issuer and subject alternative name from the signing certificate (keyless mode) |
+| `rekor_log_index`, `rekor_log_id`, `rekor_integrated_time` | The Rekor entry, set only when its signed entry timestamp verified |
+| `transparency_log_verified` | Whether the Rekor signed entry timestamp verified |
+
+A field the verifier didn't check is left out rather than set to a guess.
+
 For the story behind the table, including a worked example from the test fixtures, see [concepts](../concepts/README.md).

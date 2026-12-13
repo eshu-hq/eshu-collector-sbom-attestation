@@ -8,8 +8,13 @@
 // The runtime owns fetching, source redaction, target validation (including
 // optional host/AMI subject_kind and subject_id pairs propagated onto
 // sbom.document and attestation.statement payloads), claim-boundary
-// construction, and in-toto statement envelope emission. SBOM parsing stays
-// in document, and OCI referrer discovery stays core-side. Reducers remain
-// the only stage that attaches SBOM or attestation facts to image or host
-// truth.
+// construction, in-toto statement envelope emission, and DSSE/Sigstore
+// signature verification through sigverify when a target carries a trust
+// policy. SBOM parsing stays in document; OCI referrer discovery and fetch
+// live in ociref, behind the root package's provider. Reducers remain the
+// only stage that attaches SBOM or attestation facts to image or host truth.
+//
+// ToSDKResult sets Generation.FreshnessHint to a content digest over the
+// emitted facts that excludes generation IDs, fencing tokens, and observed
+// times, so an unchanged document yields the same hint on every read.
 package runtime

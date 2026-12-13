@@ -163,9 +163,18 @@ func cycloneDXEnvelopes(ctx FixtureContext, digest string, doc cycloneDXDocument
 	docID := documentID(FormatCycloneDX, firstNonBlank(ctx.SourceRecordID, doc.SerialNumber), digest)
 	envelopes := make([]Envelope, 0, 1+len(doc.Components)*2+len(doc.Dependencies))
 
-	allComponents := append([]cycloneDXComponent(nil), cycloneDXSubjectComponent(doc)...)
-	allComponents = append(allComponents, doc.Components...)
+	roots := append([]cycloneDXComponent(nil), cycloneDXSubjectComponent(doc)...)
+	roots = append(roots, doc.Components...)
+	rootIDs := make([]string, len(roots))
+	for i := range roots {
+		rootIDs[i] = fmt.Sprintf("component[%d]", i)
+	}
+	allComponents, truncated := flattenCycloneDXComponents(roots, rootIDs)
 	componentResult := cycloneDXComponentEnvelopes(ctx, docID, allComponents)
+	if truncated {
+		componentResult.warnings = append(componentResult.warnings, warningFact(ctx, docID, "component:depth", WarningReasonNestingDepthExceeded,
+			fmt.Sprintf("cyclonedx component tree nests deeper than %d levels; deeper components ignored", maxCycloneDXNestingDepth)))
+	}
 	depEnvelopes, depWarnings := cycloneDXDependencyEnvelopes(ctx, docID, doc.Dependencies, componentResult.index)
 	unsupportedWarnings := cycloneDXUnsupportedWarnings(ctx, docID, doc)
 	subjectWarnings := cycloneDXSubjectWarnings(ctx, docID, subjects, ambiguousSubject)

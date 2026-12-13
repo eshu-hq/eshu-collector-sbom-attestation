@@ -189,13 +189,15 @@ func TestClaimedSourceEmitsAttestationStatementAndSeparateVerificationFact(t *te
 		Repository:         "library/example",
 		SubjectDigest:      testSubjectDigest,
 		ReferrerDigest:     testReferrerDigest,
-		VerificationResult: "passed",
-		VerificationPolicy: "cosign-keyless",
+		VerificationPolicy: "release-policy",
 	}
+	key := newTestKey(t)
+	target.Verification = keyOnlyPolicy(t, key)
+	target.Verification.Name = ""
 	source, err := NewClaimedSource(SourceConfig{
 		CollectorInstanceID: "sbom-attestation-test",
 		Targets:             []TargetConfig{target},
-		Provider:            &recordingProvider{doc: Document{Body: raw, ObservedAt: fixedNow()}},
+		Provider:            &recordingProvider{doc: Document{Body: signedEnvelope(t, key, raw), ObservedAt: fixedNow()}},
 		Now:                 fixedNow,
 	})
 	if err != nil {
@@ -210,7 +212,7 @@ func TestClaimedSourceEmitsAttestationStatementAndSeparateVerificationFact(t *te
 		t.Fatalf("statement subject_digest = %q, want %q", got, want)
 	}
 	if got := payloadString(statement.Payload, "verification_status"); got != "" {
-		t.Fatalf("statement verification_status = %q, want blank source statement status", got)
+		t.Fatalf("statement verification_status = %q, want blank: the verification fact carries the outcome", got)
 	}
 	statementID := payloadString(statement.Payload, "statement_id")
 	if statementID == "" {
@@ -222,7 +224,7 @@ func TestClaimedSourceEmitsAttestationStatementAndSeparateVerificationFact(t *te
 	if got, want := payloadString(verification.Payload, "verification_result"), "passed"; got != want {
 		t.Fatalf("verification_result = %q, want %q", got, want)
 	}
-	if got, want := payloadString(verification.Payload, "verification_policy"), "cosign-keyless"; got != want {
+	if got, want := payloadString(verification.Payload, "verification_policy"), "release-policy"; got != want {
 		t.Fatalf("verification_policy = %q, want %q", got, want)
 	}
 }

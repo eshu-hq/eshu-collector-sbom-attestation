@@ -26,13 +26,24 @@ type Settings struct {
 // never reaches facts, logs, metric labels, or docs. Inline credential keys
 // are rejected outright; operators carry credentials by *_env reference.
 //
-// The standalone image serves configured_source targets only. oci_referrer
-// targets fail fast here: the OCI Distribution and ECR token-exchange fetch
-// path stays core-side, and silently accepting the target would drop coverage
-// the activation believes it has.
+// Both configured_source (one HTTPS URL) and oci_referrer (a document
+// attached to an image in an OCI registry, discovered through the referrers
+// API) targets are served. Signature verification policy keys
+// (cosign_public_key_file/_env, sigstore_trusted_root_file, certificate_*)
+// build a sigverify.Policy; a static verification_result is refused because
+// the outcome is computed from the signature, never configured.
 func ParseSettings(config map[string]any, getenv func(string) string) (Settings, error) {
+	return parseSettings(config, getenv, nil)
+}
+
+// parseSettings is ParseSettings with an injectable file reader for policy
+// files (public keys, trusted roots); nil reads the filesystem.
+func parseSettings(config map[string]any, getenv func(string) string, readFile func(string) ([]byte, error)) (Settings, error) {
 	if getenv == nil {
 		getenv = os.Getenv
+	}
+	if readFile == nil {
+		readFile = os.ReadFile
 	}
 	collectorID, err := configString(config, "collector_instance_id")
 	if err != nil {
@@ -41,7 +52,7 @@ func ParseSettings(config map[string]any, getenv func(string) string) (Settings,
 	if strings.TrimSpace(collectorID) == "" {
 		return Settings{}, fmt.Errorf("config: collector_instance_id is required")
 	}
-	targets, err := parseTargets(config, getenv)
+	targets, err := parseTargets(config, getenv, readFile)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -51,7 +62,7 @@ func ParseSettings(config map[string]any, getenv func(string) string) (Settings,
 	}}, nil
 }
 
-func parseTargets(config map[string]any, getenv func(string) string) ([]runtime.TargetConfig, error) {
+func parseTargets(config map[string]any, getenv func(string) string, readFile func(string) ([]byte, error)) ([]runtime.TargetConfig, error) {
 	raw, ok := config["targets"]
 	if !ok || raw == nil {
 		return nil, nil
@@ -66,7 +77,7 @@ func parseTargets(config map[string]any, getenv func(string) string) ([]runtime.
 		if !ok {
 			return nil, fmt.Errorf("config: targets[%d] must be an object", i)
 		}
-		target, err := parseTarget(mapped, getenv)
+		target, err := parseTarget(mapped, getenv, readFile)
 		if err != nil {
 			return nil, fmt.Errorf("config: targets[%d]: %w", i, err)
 		}
@@ -75,11 +86,14 @@ func parseTargets(config map[string]any, getenv func(string) string) ([]runtime.
 	return targets, nil
 }
 
-func parseTarget(raw map[string]any, getenv func(string) string) (runtime.TargetConfig, error) {
-	for _, key := range []string{"username", "password", "bearer_token"} {
+func parseTarget(raw map[string]any, getenv func(string) string, readFile func(string) ([]byte, error)) (runtime.TargetConfig, error) {
+	for _, key := range inlineCredentialKeys {
 		if value, ok := raw[key]; ok && hasInlineValue(value) {
 			return runtime.TargetConfig{}, fmt.Errorf("config: %s must be carried by %s_env reference, never inline", key, key)
 		}
+	}
+	if value, ok := raw["verification_result"]; ok && hasInlineValue(value) {
+		return runtime.TargetConfig{}, fmt.Errorf("config: verification_result is computed from the signature and cannot be configured; configure a verification policy instead")
 	}
 	scopeID, err := configString(raw, "scope_id")
 	if err != nil {
@@ -90,9 +104,7 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 		return runtime.TargetConfig{}, err
 	}
 	switch runtime.SourceType(strings.TrimSpace(sourceType)) {
-	case runtime.SourceTypeConfigured:
-	case runtime.SourceTypeOCIReferrer:
-		return runtime.TargetConfig{}, fmt.Errorf("config: source_type %q is not served by the standalone image (configured_source only)", "oci_referrer")
+	case runtime.SourceTypeConfigured, runtime.SourceTypeOCIReferrer:
 	default:
 		return runtime.TargetConfig{}, fmt.Errorf("config: source_type is required")
 	}
@@ -140,10 +152,6 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 	if err != nil {
 		return runtime.TargetConfig{}, err
 	}
-	verificationResult, err := configString(raw, "verification_result")
-	if err != nil {
-		return runtime.TargetConfig{}, err
-	}
 	verificationPolicy, err := configString(raw, "verification_policy")
 	if err != nil {
 		return runtime.TargetConfig{}, err
@@ -164,14 +172,33 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 	if err != nil {
 		return runtime.TargetConfig{}, err
 	}
-	return runtime.TargetConfig{
+	if err := checkAuthShape(username, password, bearerToken); err != nil {
+		return runtime.TargetConfig{}, err
+	}
+	oci, err := parseOCIFields(raw, getenv)
+	if err != nil {
+		return runtime.TargetConfig{}, err
+	}
+	verification, err := parseVerification(raw, getenv, readFile)
+	if err != nil {
+		return runtime.TargetConfig{}, err
+	}
+	if verification != nil {
+		if runtime.ArtifactKind(strings.TrimSpace(artifactKind)) != runtime.ArtifactKindAttestation {
+			return runtime.TargetConfig{}, fmt.Errorf("config: signature verification keys apply to attestation targets only")
+		}
+		verification.Name = strings.TrimSpace(verificationPolicy)
+	}
+	target := runtime.TargetConfig{
 		ScopeID:            strings.TrimSpace(scopeID),
 		SourceType:         runtime.SourceType(strings.TrimSpace(sourceType)),
 		ArtifactKind:       runtime.ArtifactKind(strings.TrimSpace(artifactKind)),
 		DocumentFormat:     runtime.DocumentFormat(strings.TrimSpace(documentFormat)),
 		Provider:           strings.TrimSpace(provider),
 		Registry:           strings.TrimSpace(registry),
-		Repository:         "",
+		Region:             oci.region,
+		Repository:         oci.repository,
+		ArtifactType:       oci.artifactType,
 		DocumentURL:        strings.TrimSpace(documentURL),
 		SourceURI:          strings.TrimSpace(sourceURI),
 		SourceRecordID:     strings.TrimSpace(sourceRecordID),
@@ -179,13 +206,20 @@ func parseTarget(raw map[string]any, getenv func(string) string) (runtime.Target
 		SubjectKind:        strings.TrimSpace(subjectKind),
 		SubjectID:          strings.TrimSpace(subjectID),
 		ReferrerDigest:     strings.TrimSpace(referrerDigest),
-		VerificationResult: strings.TrimSpace(verificationResult),
 		VerificationPolicy: strings.TrimSpace(verificationPolicy),
+		Verification:       verification,
 		Username:           username,
 		Password:           password,
 		BearerToken:        bearerToken,
+		AWSAccessKeyID:     oci.awsAccessKeyID,
+		AWSSecretAccessKey: oci.awsSecretAccessKey,
+		AWSSessionToken:    oci.awsSessionToken,
 		MaxBytes:           maxBytes,
-	}, nil
+	}
+	if err := checkOCITarget(target); err != nil {
+		return runtime.TargetConfig{}, err
+	}
+	return target, nil
 }
 
 // configEnvRef resolves a *_env key into its environment value. A missing or
