@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -93,7 +94,7 @@ func TestHandleServesParsedDocumentAsComplete(t *testing.T) {
 	if len(result.Facts) == 0 {
 		t.Fatal("complete result carries no facts")
 	}
-	if result.Claim != claim {
+	if !reflect.DeepEqual(result.Claim, claim) {
 		t.Fatal("result does not echo the claim unchanged")
 	}
 	if result.Generation.ID != claim.GenerationID {
