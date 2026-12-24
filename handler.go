@@ -18,7 +18,7 @@ import (
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 // defaultRetryAfterSeconds bounds the host backoff when upstream gives no

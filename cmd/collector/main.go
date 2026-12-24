@@ -18,6 +18,7 @@ import (
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/command"
+	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
 func main() {
@@ -38,7 +39,11 @@ func run(
 	getenv func(string) string,
 ) error {
 	if len(args) > 0 && args[0] == "seed" {
-		return runSeed(args[1:], stdout, getenv)
+		executable, err := os.Executable()
+		if err != nil {
+			return fmt.Errorf("seed: resolve own executable: %w", err)
+		}
+		return seed.Run(args[1:], stdout, getenv, executable, collector.ManifestYAML)
 	}
 	return runClaim(ctx, args, stdin, stdout, stderr, getenv)
 }

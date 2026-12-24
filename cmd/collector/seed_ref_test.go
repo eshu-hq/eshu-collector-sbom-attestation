@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
+	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
 var digest64 = strings.Repeat("ab12", 16)
@@ -59,12 +60,12 @@ var hostileRefs = map[string]string{
 func seedWith(t *testing.T, flagRef string, envRef string) (dest string, err error) {
 	t.Helper()
 	dest = filepath.Join(t.TempDir(), "component")
-	args := []string{"--dest", dest}
+	args := []string{"seed", "--dest", dest}
 	if flagRef != "" {
 		args = append(args, "--image-ref", flagRef)
 	}
-	err = runSeed(args, &bytes.Buffer{}, func(key string) string {
-		if key == imageRefEnv {
+	err = run(context.Background(), args, &bytes.Buffer{}, &bytes.Buffer{}, &bytes.Buffer{}, func(key string) string {
+		if key == seed.ImageRefEnv {
 			return envRef
 		}
 		return ""
@@ -159,7 +160,7 @@ func TestSeedBuiltBinaryRefusesHostileRefs(t *testing.T) {
 	for _, name := range []string{"dollar group", "double quote", "hash", "two trailing lines"} {
 		ref := hostileRefs[name]
 		dest := filepath.Join(dir, strings.ReplaceAll(name, " ", "-"))
-		for _, env := range [][]string{nil, {imageRefEnv + "=" + ref}} {
+		for _, env := range [][]string{nil, {seed.ImageRefEnv + "=" + ref}} {
 			args := []string{"seed", "--dest", dest}
 			if env == nil {
 				args = append(args, "--image-ref", ref)

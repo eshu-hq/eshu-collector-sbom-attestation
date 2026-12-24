@@ -9,9 +9,22 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+
+	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
-const maxRedirects = 10
+const (
+	defaultHTTPTimeout = 30 * time.Second
+	maxRedirects       = 10
+)
+
+// DefaultHTTPClient returns a bounded collector HTTP client with
+// SafeCheckRedirect enforced so HTTPS downgrades are refused and cross-host
+// redirects strip credentials.
+func DefaultHTTPClient(timeout time.Duration) *http.Client {
+	return WithSafeRedirects(sdktransport.DefaultHTTPClient(timeout))
+}
 
 var (
 	// ErrRedirectDowngrade is returned when a redirect tries to leave https

@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
+	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
 const goodImage = "ghcr.io/eshu-hq/eshu-collector-sbom-attestation@sha256:" +
@@ -36,22 +38,26 @@ func TestSeedWritesBinaryAndManifestAndIsIdempotent(t *testing.T) {
 	dest := filepath.Join(dir, "nested", "component")
 	manifest := []byte("kind: ComponentPackage\n")
 
-	digest, err := seed(dest, executable, manifest)
+	report, err := seed.Install(seed.Options{Dest: dest, ExecutablePath: executable, Manifest: manifest})
 	if err != nil {
-		t.Fatalf("seed() error = %v", err)
+		t.Fatalf("seed.Install() error = %v", err)
 	}
 	sum := sha256.Sum256([]byte("binary-bytes-v1"))
-	if digest != hex.EncodeToString(sum[:]) {
-		t.Fatalf("digest = %s", digest)
+	if report.BinarySHA256 != hex.EncodeToString(sum[:]) || !report.BinaryChanged || !report.ManifestChanged {
+		t.Fatalf("report = %+v", report)
 	}
 	assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
 
 	// A second run, and a run over stale files, converges on the same state.
 	writeFile(t, filepath.Join(dest, "collector"), "stale", 0o600)
 	writeFile(t, filepath.Join(dest, "manifest.yaml"), "stale", 0o600)
-	for range 2 {
-		if _, err := seed(dest, executable, manifest); err != nil {
+	for i := range 2 {
+		r, err := seed.Install(seed.Options{Dest: dest, ExecutablePath: executable, Manifest: manifest})
+		if err != nil {
 			t.Fatalf("re-seed error = %v", err)
+		}
+		if i == 1 && (r.BinaryChanged || r.ManifestChanged) {
+			t.Fatalf("idempotent re-seed reported change: %+v", r)
 		}
 		assertSeeded(t, dest, "binary-bytes-v1", string(manifest))
 	}
@@ -96,25 +102,25 @@ func TestSeedRefusesBadInput(t *testing.T) {
 	dir := t.TempDir()
 	executable := filepath.Join(dir, "self")
 	writeFile(t, executable, "x", 0o600)
-	if _, err := seed("  ", executable, nil); err == nil {
-		t.Error("seed() with no destination error = nil")
+	if _, err := seed.Install(seed.Options{Dest: "  ", ExecutablePath: executable}); err == nil {
+		t.Error("seed.Install() with no destination error = nil")
 	}
-	if _, err := seed(filepath.Join(dir, "d"), filepath.Join(dir, "missing"), nil); err == nil {
-		t.Error("seed() with a missing executable error = nil")
+	if _, err := seed.Install(seed.Options{Dest: filepath.Join(dir, "d"), ExecutablePath: filepath.Join(dir, "missing")}); err == nil {
+		t.Error("seed.Install() with a missing executable error = nil")
 	}
 	blocker := filepath.Join(dir, "file")
 	writeFile(t, blocker, "x", 0o600)
-	if _, err := seed(filepath.Join(blocker, "sub"), executable, nil); err == nil {
-		t.Error("seed() under a regular file error = nil")
+	if _, err := seed.Install(seed.Options{Dest: filepath.Join(blocker, "sub"), ExecutablePath: executable}); err == nil {
+		t.Error("seed.Install() under a regular file error = nil")
 	}
 }
 
 func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 	t.Parallel()
 
-	got, err := manifestFor(collector.ManifestYAML, goodImage)
+	got, err := seed.ManifestFor(collector.ManifestYAML, goodImage)
 	if err != nil {
-		t.Fatalf("manifestFor() error = %v", err)
+		t.Fatalf("seed.ManifestFor() error = %v", err)
 	}
 	if !bytes.Contains(got, []byte("image: "+goodImage+"\n")) {
 		t.Fatalf("stamped manifest lacks the image:\n%s", got)
@@ -125,7 +131,7 @@ func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 	if len(got) <= len(collector.ManifestYAML)-200 {
 		t.Fatal("stamping must not drop manifest lines")
 	}
-	unchanged, err := manifestFor(collector.ManifestYAML, "")
+	unchanged, err := seed.ManifestFor(collector.ManifestYAML, "")
 	if err != nil || !bytes.Equal(unchanged, collector.ManifestYAML) {
 		t.Fatalf("an empty --image-ref must leave the manifest untouched (err %v)", err)
 	}
@@ -134,12 +140,12 @@ func TestManifestForStampsOnlyADigestPinnedImage(t *testing.T) {
 		"ghcr.io/x@sha256:" + strings.Repeat("A", 64), "a b@sha256:" + strings.Repeat("a", 64), "@sha256:" + strings.Repeat("a", 64),
 		"a@@sha256:" + strings.Repeat("a", 64), "ghcr.io/x@sha256:" + strings.Repeat("a", 64) + " trailing",
 	} {
-		if _, err := manifestFor(collector.ManifestYAML, bad); err == nil {
-			t.Errorf("manifestFor(%q) error = nil, want rejection", bad)
+		if _, err := seed.ManifestFor(collector.ManifestYAML, bad); !errors.Is(err, seed.ErrInvalidImageRef) {
+			t.Errorf("seed.ManifestFor(%q) error = %v, want ErrInvalidImageRef", bad, err)
 		}
 	}
-	if _, err := manifestFor([]byte("spec: {}\n"), goodImage); err == nil {
-		t.Error("a manifest with no artifact image must not be stamped")
+	if _, err := seed.ManifestFor([]byte("spec: {}\n"), goodImage); !errors.Is(err, seed.ErrManifestImage) {
+		t.Error("a manifest with no artifact image must fail with ErrManifestImage")
 	}
 }
 

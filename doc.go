@@ -15,5 +15,6 @@
 // snapshot with runtime.ToSDKResult. HTTPProvider serves configured_source
 // targets over HTTPS and oci_referrer targets through ociref/. Document
 // parsing stays in document/, signature verification in sigverify/, source
-// redaction in urlredact/, and stable identity in packageidentity/.
+// redaction uses the SDK urlredact package, and stable identity stays in
+// packageidentity/.
 package collector

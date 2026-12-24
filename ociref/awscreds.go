@@ -13,7 +13,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 const defaultRoleSessionName = "eshu-sbom-attestation"

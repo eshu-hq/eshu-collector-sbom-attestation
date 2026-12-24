@@ -4,12 +4,17 @@
 package transport
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 type redirectRoundTripFunc func(*http.Request) (*http.Response, error)
@@ -163,10 +168,11 @@ func TestHTTPClientWithTLSRefusesHTTPSDowngrade(t *testing.T) {
 	t.Parallel()
 
 	var sawPlainHTTP bool
-	client, _, err := HTTPClientWithTLS(5*time.Second, TLSOptions{InsecureSkipVerify: true})
+	rawClient, _, err := sdktransport.HTTPClientWithTLS(5*time.Second, sdktransport.TLSOptions{InsecureSkipVerify: true})
 	if err != nil {
 		t.Fatalf("HTTPClientWithTLS() error = %v", err)
 	}
+	client := WithSafeRedirects(rawClient)
 	client.Transport = redirectRoundTripFunc(func(r *http.Request) (*http.Response, error) {
 		if r.URL.Scheme == "http" {
 			sawPlainHTTP = true
@@ -189,10 +195,56 @@ func TestHTTPClientWithTLSRefusesHTTPSDowngrade(t *testing.T) {
 		_ = resp.Body.Close()
 	}
 	if !errors.Is(err, ErrRedirectDowngrade) {
-		t.Fatalf("HTTPClientWithTLS Do(https -> http) error = %v, want ErrRedirectDowngrade", err)
+		t.Fatalf("WithSafeRedirects(HTTPClientWithTLS) Do(https -> http) error = %v, want ErrRedirectDowngrade", err)
 	}
 	if sawPlainHTTP {
-		t.Fatal("HTTPClientWithTLS followed plain http redirect")
+		t.Fatal("WithSafeRedirects(HTTPClientWithTLS) followed plain http redirect")
+	}
+}
+
+func TestSDKTransportEquivalencePins(t *testing.T) {
+	t.Parallel()
+
+	// DefaultHTTPClient bounds timeout and preserves safe redirect enforcement.
+	if got := DefaultHTTPClient(0).Timeout; got != defaultHTTPTimeout {
+		t.Fatalf("DefaultHTTPClient(0).Timeout = %v, want %v", got, defaultHTTPTimeout)
+	}
+	if got := DefaultHTTPClient(5 * time.Second).Timeout; got != 5*time.Second {
+		t.Fatalf("DefaultHTTPClient(5s).Timeout = %v, want 5s", got)
+	}
+
+	// ParseBaseURL rejects credential-bearing malformed URLs without leaking credentials.
+	const secret = "transport-secret-canary"
+	if _, err := sdktransport.ParseBaseURL("oci", "https://user:"+secret+"@registry.example:badport"); err == nil || !errors.Is(err, sdktransport.ErrInvalidBaseURL) || strings.Contains(err.Error(), secret) {
+		t.Fatalf("ParseBaseURL(malformed credential) = %v, want ErrInvalidBaseURL without secret", err)
+	}
+
+	// MaxResponseBytes enforces bounded response reads and classifies ErrResponseTooLarge as terminal.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"data":"0123456789abcdef"}`))
+	}))
+	defer srv.Close()
+	baseURL, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	err = sdktransport.DoJSON(context.Background(), sdktransport.JSONRequest{
+		Provider:         "oci",
+		BaseURL:          baseURL,
+		Client:           srv.Client(),
+		Out:              &out,
+		MaxResponseBytes: 8,
+	})
+	if !errors.Is(err, sdktransport.ErrResponseTooLarge) {
+		t.Fatalf("DoJSON(MaxResponseBytes=8) = %v, want ErrResponseTooLarge", err)
+	}
+	classified := sdktransport.ClassifyProviderFailure("oci", err, sdktransport.StatusPolicy{TerminalRedirects: true}, sdktransport.FailureRetryable)
+	if !classified.TerminalFailure() || classified.FailureClass() != string(sdktransport.FailureTerminal) {
+		t.Fatalf("ClassifyProviderFailure(ErrResponseTooLarge) = %+v, want terminal", classified)
+	}
+	if got := (sdktransport.StatusPolicy{TerminalRedirects: true}).ClassifyStatus(http.StatusFound); !got.Terminal {
+		t.Fatalf("ClassifyStatus(302, TerminalRedirects=true) = %+v, want terminal", got)
 	}
 }
 

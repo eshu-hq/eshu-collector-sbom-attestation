@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	sdktransport "github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 func defaultSourceHTTPClient(timeout time.Duration) *http.Client {
@@ -16,7 +17,7 @@ func defaultSourceHTTPClient(timeout time.Duration) *http.Client {
 }
 
 func sourceHTTPTransportError(provider string, err error) error {
-	return transport.HTTPError{
+	return sdktransport.HTTPError{
 		Provider: strings.TrimSpace(provider),
 		Message:  "request failed",
 		Cause:    err,
@@ -24,17 +25,17 @@ func sourceHTTPTransportError(provider string, err error) error {
 }
 
 func sourceHTTPStatusError(provider string, statusCode int, header http.Header) error {
-	return transport.HTTPError{
+	return sdktransport.HTTPError{
 		Provider:        strings.TrimSpace(provider),
 		StatusCode:      statusCode,
 		Message:         http.StatusText(statusCode),
-		RetryAfter:      transport.ParseRetryAfterHeader(header.Get("Retry-After")),
+		RetryAfter:      sdktransport.ParseRetryAfterHeader(header.Get("Retry-After")),
 		RateLimitReason: strings.TrimSpace(header.Get("RateLimit-Reason")),
 	}
 }
 
 func sourceHTTPDecodeError(provider string, err error) error {
-	return transport.HTTPError{
+	return sdktransport.HTTPError{
 		Provider: strings.TrimSpace(provider),
 		Message:  "decode response",
 		Cause:    err,
