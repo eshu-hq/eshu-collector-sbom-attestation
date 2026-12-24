@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/urlredact"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 // Canonical subject_kind values recognized by the Eshu SBOM attachment

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 const (

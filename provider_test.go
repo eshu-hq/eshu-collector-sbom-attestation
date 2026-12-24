@@ -13,7 +13,8 @@ import (
 	"time"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 func configuredTarget(scopeID, documentURL string) runtime.TargetConfig {
@@ -258,4 +259,32 @@ func TestFetchDocumentEnforcesRedirectSafetyWithCustomClient(t *testing.T) {
 			t.Fatalf("subdomain received Authorization = %q, want empty", gotSubdomainAuth)
 		}
 	})
+}
+
+func TestProviderRejectsCredentialBearingAndMalformedURLsViaSDKURLRedact(t *testing.T) {
+	t.Parallel()
+
+	const secret = "sbom-provider-secret-canary"
+	for _, raw := range []string{
+		"https://user:" + secret + "@sbom.example/doc.json",
+		"svc:" + secret + "@sbom.example:5432/doc.json",
+		"https://user:" + secret + "@sbom.example:notaport/doc.json",
+	} {
+		if !urlredact.CarriesUserinfo(raw) {
+			t.Errorf("urlredact.CarriesUserinfo(%q) = false, want true", raw)
+		}
+		_, err := HTTPProvider{}.FetchDocument(context.Background(), configuredTarget("sbom://configured/bad", raw))
+		if err == nil {
+			t.Fatalf("FetchDocument(%q) = nil, want error", raw)
+		}
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("FetchDocument(%q) leaked credential in error: %v", raw, err)
+		}
+	}
+	if _, _, err := urlredact.Authority("https://user:" + secret + "@sbom.example:notaport/doc.json"); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatalf("urlredact.Authority(malformed) = %v, want non-nil error without secret", err)
+	}
+	if urlredact.CarriesUserinfo("pkg:npm/lodash@4.17.21") {
+		t.Fatal("urlredact.CarriesUserinfo(purl) = true, want false")
+	}
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/urlredact"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 const defaultFetchTimeout = 30 * time.Second

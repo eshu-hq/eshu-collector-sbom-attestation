@@ -313,3 +313,21 @@ func mustSPDXEnvelopes(t *testing.T, raw []byte, ctx FixtureContext) []Envelope 
 	}
 	return envs
 }
+
+func TestValidateAndNormalizeSubjectRejectsOpaqueAuthorityAndMalformedCredentialIDs(t *testing.T) {
+	t.Parallel()
+
+	const canary = "sbom-subject-secret-canary"
+	for _, raw := range []string{
+		"svc:" + canary + "@host.internal:5432/node",
+		"https://user:" + canary + "@host.internal:notaport/node",
+	} {
+		_, _, err := ValidateAndNormalizeSubject(SubjectKindHost, raw)
+		if err == nil {
+			t.Fatalf("ValidateAndNormalizeSubject(host, %q) = nil, want error", raw)
+		}
+		if strings.Contains(err.Error(), canary) {
+			t.Fatalf("error leaked secret canary: %v", err)
+		}
+	}
+}

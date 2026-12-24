@@ -14,7 +14,7 @@ import (
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/urlredact"
+	"github.com/eshu-hq/eshu-sdk/collector/urlredact"
 )
 
 // DocumentProvider fetches one bounded SBOM or attestation document.

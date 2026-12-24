@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 const ecrTarget = "AmazonEC2ContainerRegistry_V20150921.GetAuthorizationToken"

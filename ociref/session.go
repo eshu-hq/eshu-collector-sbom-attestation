@@ -13,7 +13,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	localtransport "github.com/eshu-hq/eshu-collector-sbom-attestation/runtime/transport"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 // registryProvider labels registry HTTP errors; it is a bounded token, never
@@ -253,8 +254,8 @@ func (s *session) trustedTokenRealm(realm *url.URL) bool {
 	if strings.EqualFold(strings.TrimSpace(s.provider), ProviderECR) || realm == nil {
 		return false
 	}
-	registryAuthority := transport.CanonicalAuthority("https", s.host)
-	realmAuthority := transport.CanonicalAuthority(realm.Scheme, realm.Host)
+	registryAuthority := localtransport.CanonicalAuthority("https", s.host)
+	realmAuthority := localtransport.CanonicalAuthority(realm.Scheme, realm.Host)
 	if registryAuthority == "" || realmAuthority == "" {
 		return false
 	}

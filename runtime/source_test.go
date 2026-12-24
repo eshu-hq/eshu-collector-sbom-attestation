@@ -452,3 +452,17 @@ func payloadString(payload map[string]any, key string) string {
 func fixedNow() time.Time {
 	return time.Date(2026, 5, 15, 13, 0, 0, 0, time.UTC)
 }
+
+func TestSafeSourceURIDropsOpaqueAuthorityAndPreservesPURLs(t *testing.T) {
+	t.Parallel()
+
+	if got := safeSourceURI("svc:topsecret@host.internal:5432/sbom"); got != "" {
+		t.Fatalf("safeSourceURI(opaque credential) = %q, want empty", got)
+	}
+	if got := safeSourceURI("https://user:topsecret@host.internal:notaport/sbom"); got != "" {
+		t.Fatalf("safeSourceURI(malformed credential) = %q, want empty", got)
+	}
+	if got := safeSourceURI("pkg:npm/lodash@4.17.21"); got != "pkg:npm/lodash@4.17.21" {
+		t.Fatalf("safeSourceURI(purl) = %q, want pkg:npm/lodash@4.17.21", got)
+	}
+}
