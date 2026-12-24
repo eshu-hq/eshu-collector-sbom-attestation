@@ -180,8 +180,8 @@ func TestManifestDeclaresTheEightSBOMKinds(t *testing.T) {
 
 // TestManifestDeclaresExactlyOneCollectorKind pins the host contract: a
 // satellite worker admits exactly one collector kind and fails closed
-// otherwise ("requires exactly one collector kind, got 2" CrashLoop on
-// ops-qa, eshu-hq/eshu#8865). The surviving kind is runtime.CollectorKind
+// otherwise ("requires exactly one collector kind, got 2"). The
+// surviving kind is runtime.CollectorKind
 // (sbom_attestation), the activation scope kind the handler admits
 // (handler.go rejects foreign claim kinds, and the grants all scope
 // sbom_attestation). The sbom.* document fact kinds stay emittedFacts under

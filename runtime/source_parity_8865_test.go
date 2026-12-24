@@ -15,17 +15,17 @@ import (
 	"time"
 )
 
-// Package runtime parity pin for #8865 (AC3, in-tree side).
+// Package runtime parity pin.
 //
-// These tests prove the CURRENT in-tree claimed-source behavior that the #4047
-// cutover gate must reproduce exactly: the same scopes, kinds, stable keys,
-// fencing tokens, collector kinds, and payload bytes as the recorded fixture
+// These tests prove the claimed-source behavior that must be reproduced
+// exactly: the same scopes, kinds, stable keys, fencing tokens, collector
+// kinds, and payload bytes as the recorded fixture
 // (testdata/8865-parity-sbom-attestation.json, cut from a live run with the
 // same fixed clock). The collector is claim-driven, so every scope is
 // collected through ClaimedSource.NextClaimed with a fixed work item.
 // Regenerate with UPDATE_8865_PARITY=1, then rerun normally to verify the
 // committed bytes. Grant enforcement and durable commit/lease semantics are
-// core-owned and out of scope (see EXTRACTION_PREP.md).
+// core-owned and out of scope.
 
 const parity8865FixturePath = "testdata/8865-parity-sbom-attestation.json"
 

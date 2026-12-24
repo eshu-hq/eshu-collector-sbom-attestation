@@ -1,6 +1,6 @@
 # Configuration
 
-There's no example config file in this repository, and that's deliberate. The host passes the setup to the collector as the request `config` object (JSON), one claim at a time. So you'll write this JSON wherever you configure your Eshu host activations, not in a file that sits next to the binary.
+[config.example.yaml](../../config.example.yaml) at the repository root shows this shape with placeholder values. The host passes the setup to the collector as the request `config` object (JSON), one claim at a time, so you'll write the equivalent JSON wherever you configure your Eshu host activations, not in a file that sits next to the binary.
 
 The shape is small. One required top-level key names the setup, and a list of targets says which documents to serve.
 

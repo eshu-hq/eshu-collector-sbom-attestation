@@ -1,0 +1,36 @@
+# Example activation config for eshu-collector-sbom-attestation.
+#
+# The Eshu host passes this object as the request `config` (JSON) on each
+# claim; this YAML file shows the same shape for copy-paste into host
+# activation settings. Credentials are referenced by environment-variable
+# name only (*_env keys) — never write credential values inline.
+collector_instance_id: "sbom-attestation-1"
+targets:
+  # One SBOM at a known HTTPS URL.
+  - scope_id: "sbom:example/app"
+    source_type: "configured_source"
+    artifact_kind: "sbom"
+    document_format: "cyclonedx"
+    document_url: "https://example.com/app.cdx.json"
+    # Optional: omit max_bytes to use the 10 MiB default.
+    max_bytes: 10485760
+    bearer_token_env: "SBOM_FETCH_TOKEN"
+  # One attestation attached to a container image in an OCI registry.
+  # provider must be oci, ghcr, or ecr. For ecr, use
+  # aws_access_key_id_env / aws_secret_access_key_env (and optionally
+  # aws_session_token_env) instead of registry credentials, and set
+  # region if it cannot be derived from the registry host.
+  - scope_id: "sbom:example/app-attestation"
+    source_type: "oci_referrer"
+    artifact_kind: "attestation"
+    document_format: "in_toto"
+    provider: "ghcr"
+    registry: "ghcr.io"
+    repository: "example-org/app"
+    subject_digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+    bearer_token_env: "GHCR_PULL_TOKEN"
+    # Optional signature trust policy (attestation targets only): set
+    # cosign_public_key_file or cosign_public_key_env, or
+    # sigstore_trusted_root_file with certificate_oidc_issuer and
+    # certificate_identity / certificate_identity_regexp. See
+    # docs/reference/configuration.md.
