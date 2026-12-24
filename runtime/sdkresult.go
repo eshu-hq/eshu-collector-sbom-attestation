@@ -16,10 +16,9 @@ import (
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 )
 
-// This file is new in the extraction (no in-tree origin): it is the boundary
-// where the collector-owned emission model meets the published SDK wire
-// contract. Per SHIM_MAP section 2 (eshu-hq/eshu#8865), in-tree outcomes map
-// to SDK ResultState as follows:
+// This file is the boundary where the collector-owned emission model meets
+// the published SDK wire contract. Outcomes map to SDK ResultState as
+// follows:
 //
 //   - envelopes committed -> "complete"
 //   - hard error (fetch failure, invalid config, unparseable fencing token)
@@ -32,8 +31,8 @@ import (
 // complete. A partial state would be dead code here.
 //
 // Dual collector-kind boundary: document-path envelopes stamp
-// "sbom_document" and attestation-path envelopes stamp "sbom_attestation"
-// (SHIM_MAP section 2). The SDK requires every fact's source system to equal
+// "sbom_document" and attestation-path envelopes stamp "sbom_attestation".
+// The SDK requires every fact's source system to equal
 // the claim's, so the wire carries the claim-aligned system while the kinds
 // stay distinct and the conformance manifest declares the per-kind family
 // mapping. The envelope keeps its own CollectorKind untouched.
@@ -45,7 +44,7 @@ const SDKProtocolVersion = sdkcollector.ProtocolVersionV1Alpha1
 // ToSDKResult converts one collected snapshot into the SDK Result wire form
 // for the given claim. The claim carries the core-owned work-item identity;
 // the snapshot carries the observed evidence. FencingToken arrives on the
-// claim as a string (SHIM_MAP section 6.7) and must round-trip exactly: a
+// claim as a string and must round-trip exactly: a
 // claim fencing token that is present but unparseable as an int64 is a
 // terminal caller error, never a silent zero.
 func ToSDKResult(claim sdkcollector.Claim, snap CollectedSnapshot) (sdkcollector.Result, error) {

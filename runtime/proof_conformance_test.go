@@ -18,14 +18,12 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
 )
 
-// This file is new in the extraction: it is the #4047 cutover gate's
-// extracted-path half for eshu-hq/eshu#8865. It proves the SDK wire
-// conversion and that every emitted fact payload satisfies the pinned
-// fixture-pack schemas.
+// This file proves the SDK wire conversion and that every emitted fact
+// payload satisfies the pinned fixture-pack schemas.
 
 // proofStampKind returns the collector kind stamped on envelopes of one fact
 // kind: document-path facts carry "sbom_document", attestation-path facts
-// carry "sbom_attestation" (SHIM_MAP section 2).
+// carry "sbom_attestation".
 func proofStampKind(kind string) string {
 	switch kind {
 	case document.SBOMDocumentFactKind,

@@ -16,11 +16,11 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
 )
 
-// Parity case pins for #8865 (AC3, in-tree side). The plan, provider, and
-// record/load helpers live in source_parity_8865_test.go; this file holds
-// the Test functions so neither file breaches the 500-line cap.
+// Parity case pins. The plan, provider, and record/load helpers live in
+// source_parity_8865_test.go; this file holds the Test functions so neither
+// file breaches the 500-line cap.
 
-// TestSBOM8865ParityLiveAgreesWithFixture is the AC3 source-parity pin:
+// TestSBOM8865ParityLiveAgreesWithFixture is the source-parity pin:
 // live collection and fixture agree per scope on IDs, kinds, stable keys,
 // boundary attributes, and payload bytes.
 func TestSBOM8865ParityLiveAgreesWithFixture(t *testing.T) {
@@ -195,10 +195,8 @@ func TestSBOM8865ParityHostileInputsPin(t *testing.T) {
 		if envelope.CollectorKind != "sbom_document" {
 			t.Fatalf("document-path CollectorKind = %q, want sbom_document", envelope.CollectorKind)
 		}
-		// CUTOVER #4047, closed at extraction: the in-tree channel carries
-		// the credential-bearing URL verbatim, but the extracted producer
-		// refuses credential-bearing record IDs at the source (see
-		// TestClaimedSourceRefusesCredentialBearingRecordID). No emitted
+		// The producer refuses credential-bearing record IDs at the source
+		// (see TestClaimedSourceRefusesCredentialBearingRecordID). No emitted
 		// record ID may be a credential-bearing URL: per-fact composite
 		// keys (digest:component:purl) are not URLs and skip the parse,
 		// while anything hierarchical must carry no userinfo.

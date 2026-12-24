@@ -30,4 +30,3 @@ Releases run from `.github/workflows/release.yml` on every push to `main` and on
 
 To publish a version release, tag `v<manifest version>` on the protected `main` head. A `v<version>-*` suffix makes a pre-release, for example for QA. A tag on any other commit publishes nothing. The workflow pushes the image with build-provenance and SBOM attestations and reports the digest in the job summary. Copy that digest into the deployment's seed image reference.
 
-Extraction background: [eshu-hq/eshu#8865](https://github.com/eshu-hq/eshu/issues/8865).

@@ -1,7 +1,5 @@
 # eshu-collector-sbom-attestation
 
-Status: pre-release. Please don't rely on it in production yet.
-
 Eshu keeps track of what your software is made of, and this little helper reads the paperwork. You point it at one SBOM or attestation document, it fetches and parses that document, and it hands Eshu a tidy, checked summary of what's inside. It only ever reads. Creating or signing documents isn't its job.
 
 What you get:
@@ -57,9 +55,10 @@ Start at the [documentation index](docs/README.md) if you'd like a map, or jump 
 ## Development
 
 Run `make ci` and you're running the same lint, test, and race checks that CI runs.
-The [contributing guide](docs/contributing/README.md) covers setup in a bit more detail,
-including the tools you'll want installed first.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup in a bit more detail,
+including the tools you'll want installed first. See also
+[config.example.yaml](config.example.yaml) for a copy-paste activation config.
 
 ## Contributing, security, and license
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and keep credentials as environment references, never inline values. If you spot a security issue, please don't file it as a public issue. Reach the maintainers privately so a fix can land before details circulate. This project is MIT licensed. See [LICENSE](LICENSE).
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and keep credentials as environment references, never inline values. If you spot a security issue, please don't file it as a public issue. Report it through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see the organization [SECURITY.md](https://github.com/eshu-hq/.github/blob/main/SECURITY.md) for the full policy. This project is MIT licensed. See [LICENSE](LICENSE).

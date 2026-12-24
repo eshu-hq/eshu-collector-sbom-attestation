@@ -11,10 +11,8 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
 )
 
-// Provenance: collector identity and claim plumbing ported from
-// go/internal/collector/sbom/runtime/source.go at core commit 695a0e0d9b,
-// with the host-owned workflow.WorkItem exchanged for the published SDK
-// claim at the NextClaimed boundary (SHIM_MAP section 1):
+// Collector identity and claim plumbing use the published SDK claim at
+// the NextClaimed boundary:
 //
 //   - ScopeID, GenerationID, CollectorInstanceID, and CollectorKind compare
 //     against the same literals (was item.* on workflow.WorkItem).

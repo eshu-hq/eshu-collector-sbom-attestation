@@ -24,6 +24,6 @@ That's the whole runtime shape. The [claim lifecycle diagram](../diagrams/README
 
 ## Set up your first target
 
-There's no config file to write for a first local look. The host normally passes setup as JSON on each request, and [the configuration reference](../reference/configuration.md) shows that shape. For now, building and testing the binary is the honest first success, and the sample documents under `document/testdata/` (listed in [examples](../../examples/README.md)) show exactly what it happily parses.
+There's no config file to write for a first local look. The host normally passes setup as JSON on each request; [config.example.yaml](../../config.example.yaml) shows that shape with placeholder values, and [the configuration reference](../reference/configuration.md) explains every key. For now, building and testing the binary is the honest first success, and the sample documents under `document/testdata/` (listed in [examples](../../examples/README.md)) show exactly what it happily parses.
 
 When you're ready to operate it for real, head to the [guides](../guides/README.md) for seeding, day-to-day signals, and troubleshooting.

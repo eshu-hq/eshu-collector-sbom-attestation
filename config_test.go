@@ -148,7 +148,7 @@ func TestParseSettingsRefusesNamedButUnsetCredentialEnv(t *testing.T) {
 
 	// A typo'd or unset variable name must fail closed at config time: an
 	// empty resolution proceeding to an anonymous fetch would silently
-	// downgrade an authenticated source (Refs #8865, P1 fix-forward).
+	// downgrade an authenticated source.
 	for _, key := range []string{"username_env", "password_env", "bearer_token_env"} {
 		targetMap := testTargetConfig()
 		targetMap[key] = "SBOM_DEFINITELY_UNSET_VAR"
