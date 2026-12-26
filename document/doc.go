@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 eshu-hq
 
-// Package document parses fixture-backed CycloneDX and SPDX JSON
-// documents into Eshu's reported-confidence SBOM source facts.
+// Package document parses fixture-backed CycloneDX and SPDX 2.x JSON
+// documents into Eshu's reported-confidence SBOM source facts. SPDX 3.0
+// JSON-LD documents fail closed with parse_status="malformed" and a
+// malformed_document warning instead of parsing with zero components.
 //
 // The package owns one slice of the
 // sync -> discover -> parse -> emit facts -> enqueue work -> reducer

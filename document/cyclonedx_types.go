@@ -19,19 +19,20 @@ type cycloneDXDocument struct {
 	Compositions    []map[string]any       `json:"compositions"`
 	Formulation     []map[string]any       `json:"formulation"`
 	Annotations     []map[string]any       `json:"annotations"`
-	Extensions      *map[string]any        `json:"properties"`
+	Properties      []map[string]any       `json:"properties"`
 	Signatures      *map[string]any        `json:"signature"`
 	Definitions     *map[string]any        `json:"definitions"`
 	ExternalRefs    []cycloneDXExternalRef `json:"externalReferences"`
 }
 
 type cycloneDXMetadata struct {
-	Timestamp string              `json:"timestamp"`
-	Tools     any                 `json:"tools"`
-	Component *cycloneDXComponent `json:"component"`
-	Supplier  *cycloneDXSupplier  `json:"supplier"`
-	Authors   []map[string]any    `json:"authors"`
-	Licenses  []cycloneDXLicense  `json:"licenses"`
+	Timestamp  string              `json:"timestamp"`
+	Tools      any                 `json:"tools"`
+	Component  *cycloneDXComponent `json:"component"`
+	Supplier   *cycloneDXSupplier  `json:"supplier"`
+	Authors    []map[string]any    `json:"authors"`
+	Licenses   []cycloneDXLicense  `json:"licenses"`
+	Properties []map[string]any    `json:"properties"`
 }
 
 type cycloneDXComponent struct {
