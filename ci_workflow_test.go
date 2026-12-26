@@ -364,6 +364,23 @@ func findingsProblems(job workflowJob) []string {
 	return problems
 }
 
+// TestGoCICallPinsGolangciLintVersion keeps the lint lane on the exact
+// binary the repo config targets: .golangci.yml, the Makefile, and
+// CONTRIBUTING.md all name v2.13.0, so the reusable call must pass the same
+// golangci-lint-version input instead of drifting onto the reusable default.
+func TestGoCICallPinsGolangciLintVersion(t *testing.T) {
+	t.Parallel()
+
+	workflow := readCIWorkflow(t)
+	call, ok := workflow.Jobs["go-ci"]
+	if !ok {
+		t.Fatal("ci.yml has no go-ci job")
+	}
+	if got := fmt.Sprint(call.With["golangci-lint-version"]); got != "v2.13.0" {
+		t.Errorf("go-ci golangci-lint-version = %q, want v2.13.0", got)
+	}
+}
+
 // TestScheduledFindingsFilesIssues pins the schedule-only notification
 // shape: the live ci.yml text must pass, and an ungated job must fail.
 func TestScheduledFindingsFilesIssues(t *testing.T) {

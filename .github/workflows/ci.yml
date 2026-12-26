@@ -17,7 +17,7 @@
 #   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
 #   eshu-hq/.github v2                   4d01ab90baf5dd77c21cc1ee6bdf701332613449
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
-#   golangci-lint v2.12.2, govulncheck v1.9.0 (-scan package),
+#   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
 #   gosec v2.30.0 (this repo's measured 1-triage baseline, see #13),
 #   actionlint v1.7.12 (tarball, sha256-checked upstream).
 name: ci
@@ -145,6 +145,7 @@ jobs:
       module: sbom-attestation
       go-version-file: go.mod
       coverage-floor: 90.4
+      golangci-lint-version: v2.13.0
       run-image: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.image == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.misc == 'true' || needs.changes.outputs.workflows == 'true' }}
       image-tag: eshu-collector-sbom-attestation:ci
       image-context: .
