@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/packageidentity"
 	"github.com/eshu-hq/eshu-sdk/factschema"
+	"github.com/eshu-hq/eshu-sdk/factschema/packageidentity"
 	sbomv1 "github.com/eshu-hq/eshu-sdk/factschema/sbom/v1"
 )
 
