@@ -45,11 +45,22 @@ func decodeSPDX(raw []byte) (spdxDocument, error) {
 }
 
 func validateSPDXShape(doc spdxDocument) error {
+	if hasJSONValue(doc.JSONLDContext) || hasJSONValue(doc.JSONLDGraph) {
+		return fmt.Errorf("unsupported SPDX 3.0 JSON-LD document: only SPDX 2.x JSON is supported")
+	}
 	spdxVersion := strings.ToUpper(strings.TrimSpace(doc.SPDXVersion))
+	if spdxVersion == "SPDX-3" || strings.HasPrefix(spdxVersion, "SPDX-3.") {
+		return fmt.Errorf("unsupported SPDX 3.0 document (%q): only SPDX 2.x JSON is supported", doc.SPDXVersion)
+	}
 	if spdxVersion != "" && !strings.HasPrefix(spdxVersion, "SPDX-") {
 		return fmt.Errorf("spdxVersion is %q, expected an SPDX-* identifier", doc.SPDXVersion)
 	}
 	return nil
+}
+
+func hasJSONValue(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
 }
 
 func spdxMalformedEnvelopes(ctx FixtureContext, digest string, parseErr error) []Envelope {

@@ -1,0 +1,97 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-05-15T12:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "trivy",
+          "version": "0.61.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "container",
+      "bom-ref": "pkg:oci/app@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "name": "registry.example.com/library/app",
+      "version": "2.4.0",
+      "purl": "pkg:oci/app@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ],
+      "properties": [
+        {
+          "name": "aquasecurity:trivy:ImageID",
+          "value": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ]
+    },
+    "properties": [
+      {
+        "name": "aquasecurity:trivy:SchemaVersion",
+        "value": "2"
+      },
+      {
+        "name": "syft:document:profile",
+        "value": "container-image"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/github.com/gin-gonic/gin@v1.10.0",
+      "name": "github.com/gin-gonic/gin",
+      "version": "v1.10.0",
+      "purl": "pkg:golang/github.com/gin-gonic/gin@v1.10.0",
+      "properties": [
+        {
+          "name": "syft:package:foundBy",
+          "value": "go-module-binary-cataloger"
+        },
+        {
+          "name": "aquasecurity:trivy:LayerDigest",
+          "value": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/express@4.21.2",
+      "name": "express",
+      "version": "4.21.2",
+      "purl": "pkg:npm/express@4.21.2",
+      "properties": [
+        {
+          "name": "cdx:custom:flag"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pkg:oci/app@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "dependsOn": [
+        "pkg:golang/github.com/gin-gonic/gin@v1.10.0",
+        "pkg:npm/express@4.21.2"
+      ]
+    }
+  ],
+  "properties": [
+    {
+      "name": "syft:document:schemaVersion",
+      "value": "16.0.15"
+    },
+    {
+      "name": "aquasecurity:trivy:RepoDigest",
+      "value": "registry.example.com/library/app@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    }
+  ]
+}

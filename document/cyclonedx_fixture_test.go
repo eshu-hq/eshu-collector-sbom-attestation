@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eshu-hq/eshu-sdk/factschema"
 )
 
 func TestCycloneDXFixtureBuildsReducerConsumableFacts(t *testing.T) {
@@ -163,6 +165,82 @@ func TestCycloneDXFixtureMalformedEmitsUnparseableDocument(t *testing.T) {
 	if !containsString(warningReasons(byKind[SBOMWarningFactKind]), string(WarningReasonMalformedDocument)) {
 		t.Fatalf("expected malformed_document warning, got %#v", byKind[SBOMWarningFactKind])
 	}
+}
+
+func TestCycloneDXFixtureParsesTopLevelAndMetadataProperties(t *testing.T) {
+	t.Parallel()
+
+	raw := readFixture(t, "testdata/cyclonedx_properties.json")
+	envelopes, err := CycloneDXFixtureEnvelopes(raw, validFixtureContext())
+	if err != nil {
+		t.Fatalf("CycloneDXFixtureEnvelopes() error = %v", err)
+	}
+	byKind := envelopesByKind(envelopes)
+	docs := byKind[SBOMDocumentFactKind]
+	if len(docs) != 1 {
+		t.Fatalf("document facts = %d, want 1", len(docs))
+	}
+	doc := docs[0]
+	assertPayload(t, doc.Payload, "parse_status", string(ParseStatusParsed))
+	assertPayload(t, doc.Payload, "spec_version", "1.6")
+	assertPayload(t, doc.Payload, "created_by_tool", "trivy 0.61.0")
+	assertPayload(t, doc.Payload, "subject_digest", "sha256:2222222222222222222222222222222222222222222222222222222222222222")
+	assertPayload(t, doc.Payload, "component_count", 3)
+	assertPayload(t, doc.Payload, "dependency_count", 2)
+	assertPayload(t, doc.Payload, "warning_count", 0)
+
+	if len(byKind[SBOMWarningFactKind]) != 0 {
+		t.Fatalf("warnings = %#v, want none", byKind[SBOMWarningFactKind])
+	}
+	componentByPURL := indexComponentsByPURL(byKind[SBOMComponentFactKind])
+	if _, ok := componentByPURL["pkg:golang/github.com/gin-gonic/gin@v1.10.0"]; !ok {
+		t.Fatalf("missing gin component in %#v", componentByPURL)
+	}
+	if _, ok := componentByPURL["pkg:npm/express@4.21.2"]; !ok {
+		t.Fatalf("missing express component in %#v", componentByPURL)
+	}
+
+	decoded, err := factschema.DecodeSBOMDocument(factschema.Envelope{
+		FactKind:      doc.FactKind,
+		SchemaVersion: doc.SchemaVersion,
+		Payload:       doc.Payload,
+	})
+	if err != nil {
+		t.Fatalf("DecodeSBOMDocument() error = %v", err)
+	}
+	if decoded.ParseStatus == nil || *decoded.ParseStatus != string(ParseStatusParsed) {
+		t.Fatalf("decoded ParseStatus = %v, want %q", decoded.ParseStatus, ParseStatusParsed)
+	}
+
+	// Also confirm CycloneDX 1.5 with top-level properties missing value or carrying extra fields decodes cleanly.
+	raw15 := []byte(`{
+		"bomFormat": "CycloneDX",
+		"specVersion": "1.5",
+		"version": 1,
+		"metadata": {
+			"component": {
+				"type": "container",
+				"bom-ref": "app",
+				"name": "app",
+				"hashes": [{"alg": "SHA-256", "content": "3333333333333333333333333333333333333333333333333333333333333333"}]
+			},
+			"properties": [{"name": "syft:metadata:source", "value": "oci"}]
+		},
+		"components": [
+			{"type": "library", "bom-ref": "pkg:npm/lodash@4.17.21", "name": "lodash", "version": "4.17.21", "purl": "pkg:npm/lodash@4.17.21"}
+		],
+		"properties": [
+			{"name": "syft:document:schemaVersion", "value": "16.0.15"},
+			{"name": "cdx:flag:no-value"}
+		]
+	}`)
+	envelopes15, err := CycloneDXFixtureEnvelopes(raw15, validFixtureContext())
+	if err != nil {
+		t.Fatalf("CycloneDXFixtureEnvelopes(1.5) error = %v", err)
+	}
+	doc15 := envelopesByKind(envelopes15)[SBOMDocumentFactKind][0]
+	assertPayload(t, doc15.Payload, "parse_status", string(ParseStatusParsed))
+	assertPayload(t, doc15.Payload, "component_count", 2)
 }
 
 func TestCycloneDXFixtureValidatesBoundary(t *testing.T) {

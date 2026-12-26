@@ -1,0 +1,61 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {
+      "type": "CreationInfo",
+      "@id": "_:creationinfo_0",
+      "specVersion": "3.0.1",
+      "created": "2026-05-15T12:00:00Z",
+      "createdBy": [
+        "urn:spdx:agent:syft-1.20.0"
+      ]
+    },
+    {
+      "type": "SpdxDocument",
+      "spdxId": "urn:spdx:document:example-1.2.3",
+      "creationInfo": "_:creationinfo_0",
+      "name": "registry.example.com/library/example-1.2.3",
+      "rootElement": [
+        "urn:spdx:sbom:example-1.2.3"
+      ]
+    },
+    {
+      "type": "software_Sbom",
+      "spdxId": "urn:spdx:sbom:example-1.2.3",
+      "creationInfo": "_:creationinfo_0",
+      "software_sbomType": [
+        "build"
+      ],
+      "rootElement": [
+        "urn:spdx:package:image"
+      ],
+      "element": [
+        "urn:spdx:package:image",
+        "urn:spdx:package:lodash"
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:spdx:package:image",
+      "creationInfo": "_:creationinfo_0",
+      "name": "registry.example.com/library/example",
+      "software_packageVersion": "1.2.3",
+      "software_primaryPurpose": "container",
+      "verifiedUsing": [
+        {
+          "type": "Hash",
+          "algorithm": "sha256",
+          "hashValue": "1111111111111111111111111111111111111111111111111111111111111111"
+        }
+      ]
+    },
+    {
+      "type": "software_Package",
+      "spdxId": "urn:spdx:package:lodash",
+      "creationInfo": "_:creationinfo_0",
+      "name": "lodash",
+      "software_packageVersion": "4.17.21",
+      "software_packageUrl": "pkg:npm/lodash@4.17.21"
+    }
+  ]
+}

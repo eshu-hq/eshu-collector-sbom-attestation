@@ -3,10 +3,16 @@
 
 package document
 
+import "encoding/json"
+
 // spdxDocument is the slice of the SPDX 2.x JSON shape Eshu projects into
 // stable facts. Other fields are surfaced as warnings instead of silently
-// consumed.
+// consumed. JSON-LD markers (@context, @graph) are captured so SPDX 3.0
+// JSON-LD documents fail closed instead of parsing silently with zero
+// components.
 type spdxDocument struct {
+	JSONLDContext              json.RawMessage    `json:"@context"`
+	JSONLDGraph                json.RawMessage    `json:"@graph"`
 	SPDXVersion                string             `json:"spdxVersion"`
 	DataLicense                string             `json:"dataLicense"`
 	SPDXID                     string             `json:"SPDXID"`
