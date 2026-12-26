@@ -2,6 +2,8 @@
 
 Eshu keeps track of what your software is made of, and this little helper reads the paperwork. You point it at one SBOM or attestation document, it fetches and parses that document, and it hands Eshu a tidy, checked summary of what's inside. It only ever reads. Creating or signing documents isn't its job.
 
+Inside Eshu's end-to-end context graph, this collector supplies the supply-chain evidence that lets Eshu link SBOM packages and SLSA/in-toto attestations to container images, source repositories, and CVEs (see [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md) in the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)).
+
 What you get:
 
 - CycloneDX and SPDX SBOMs turned into parts, dependency links, and outside references
@@ -30,6 +32,20 @@ comes back with checked facts or with a plain explanation of why not.
 If that loop is new to you, the concepts page in the table below
 walks through one claim from start to finish.
 
+## Required permissions and least-privilege scopes
+
+This collector is strictly read-only. It never pushes images, writes documents, signs artifacts, or connects to Eshu databases. Credentials are passed only by `*_env` environment-variable references (inline credentials and URL userinfo are rejected).
+
+| Target mode / provider | Least-privilege permission or scope | Credential configuration |
+| --- | --- | --- |
+| `configured_source` (HTTPS URL) | Read-only HTTP `GET` on the single configured `document_url` | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
+| `oci_referrer` (`provider: oci`) | Pull-only repository scope (`repository:<repository>:pull`) for `GET /v2/<repository>/referrers/<digest>`, `/manifests/...`, and `/blobs/...` | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
+| `oci_referrer` (`provider: ghcr`) | Read-only package pull (`read:packages`) for private images; none for public images | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
+| `oci_referrer` (`provider: ecr`) | IAM `ecr:GetAuthorizationToken` (`Resource: "*"`) plus repository-scoped pull permissions (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, and `ecr:BatchCheckLayerAvailability` if required by policy) | `aws_access_key_id_env` + `aws_secret_access_key_env` (+ optional `aws_session_token_env`), worker `AWS_*` env vars, IRSA (`sts:AssumeRoleWithWebIdentity`), or ECS/EKS Pod Identity container credentials; do not set registry credentials |
+| Local filesystem | Read-only access only for optional verification files (`cosign_public_key_file`, `sigstore_trusted_root_file`) and AWS workload token files (`AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`). Production runs fetch SBOMs and attestations over HTTPS, not local file paths (local fixtures are test-only). `collector seed --dest <dir>` writes only to `<dir>`. | File paths in target config or AWS workload-identity env vars |
+
+See [Configuration reference](docs/reference/configuration.md#credentials) for full credential guardrails and `oci_referrer` behavior.
+
 ## Documentation
 
 Start at the [documentation index](docs/README.md) if you'd like a map, or jump straight to what you need:
@@ -47,10 +63,11 @@ Start at the [documentation index](docs/README.md) if you'd like a map, or jump 
 
 ## Related projects
 
+- [Central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md) is the main documentation hub, including [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md).
 - [Eshu core](https://github.com/eshu-hq/eshu) runs this collector and owns the final say on what's stored.
 - [eshu-sdk](https://github.com/eshu-hq/eshu-sdk) holds the shared collector and fact-schema modules.
 - [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) has deployment examples you can copy from.
-- [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and the 31-repo [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md).
+- [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md) lists all repositories across the Eshu organization.
 
 ## Development
 
