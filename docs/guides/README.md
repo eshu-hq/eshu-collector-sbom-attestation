@@ -16,7 +16,12 @@ That writes `/component/collector` (mode 0755) and `/component/manifest.yaml`. T
 
 Start with the claim result. It's either `complete`, or it carries a failure class that tells you where to look: `invalid_config` means the setup is wrong and retrying won't help; `unknown_scope` means the claim names a scope no target covers, and it stays retryable so the coordinator can add the target later; `rate_limited` and `retryable` mean the document server pushed back, so let it retry with the suggested wait; `non_retryable` means the document or the answer can't become facts as-is. For `oci_referrer` targets, `referrer_not_found` means nothing matching is attached to the image yet (retryable), `ambiguous_referrer` means several documents match and you need to pin one, and `integrity_failure` means a digest didn't match.
 
-The collector also writes one JSON diagnostic line per claim to standard error: `complete` with fact counts and latency, `failure` with class, HTTP status, and a bounded `result` such as `rate_limited`, plus `config_failure` and `unknown_scope`. The host keeps only the byte count and drops the text, so that line really helps only in a local run (`collector --sdk-stdio < request.json`) or in tests.
+The collector also writes bounded JSON diagnostic lines per claim to standard error:
+
+- Claim outcome lines: `complete` (with fact counts, latency, and `freshness_hint`), `unchanged` (with zero facts and latency), `failure` (with class, HTTP status, and a bounded `result` such as `rate_limited`), `config_failure`, and `unknown_scope`.
+- Cursor decision lines (`"event":"scope_cursor"`): `cursor_decision` is one of `miss` (with optional reason `unconfirmed_cursor`, `guard_mismatch`, or `no_cursor_value`), `ignored_invalid` (malformed or oversized `host_scope_cursor`), `backstop_forced`, `unchanged`, `advanced`, or `held` (with `"reason":"unconfirmed_sentinel"` when a partial or degraded commit writes `"sbom-attestation-unconfirmed"` to clear any prior clean cursor). On `retryable` and `terminal` results, no `"cursor"` object is written on stdout and no `advanced` or `held` outcome line is emitted on stderr (only any earlier lookup line such as `miss`, `ignored_invalid`, or `backstop_forced` if the claim got far enough to inspect `host_scope_cursor` before failing).
+
+The host keeps only the byte count and drops stderr text, so those lines really help only in a local run (`collector --sdk-stdio < request.json`) or in tests.
 
 This collector emits no metrics of its own. The manifest declares the prefix `eshu_dp_sbom_attestation_collector_`, but nothing is emitted under it. Use the claim result as your operator signal.
 
@@ -29,4 +34,3 @@ If every claim comes back `invalid_config`, read the key named in the message fi
 Releases run from `.github/workflows/release.yml` on every push to `main` and on version tags. Nothing runs for a pull request, and the workflow deploys nothing. A `main` push publishes the moving `main`, `latest`, and `sha-<full-sha>` image tags. Use moving tags only where floating is intended, and pin real deployments to digests.
 
 To publish a version release, tag `v<manifest version>` on the protected `main` head. A `v<version>-*` suffix makes a pre-release, for example for QA. A tag on any other commit publishes nothing. The workflow pushes the image with build-provenance and SBOM attestations and reports the digest in the job summary. Copy that digest into the deployment's seed image reference.
-

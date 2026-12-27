@@ -101,6 +101,18 @@ func hostState(t *testing.T, update *scopecursor.Update) map[string]any {
 	return state
 }
 
+// applyHostCursor models the host cursor store on a committed result: a nil
+// or hold update leaves the stored state untouched, while a non-hold update
+// overwrites the stored cursor (including clearing etag and metadata when
+// omitted).
+func applyHostCursor(t *testing.T, prev map[string]any, update *scopecursor.Update) map[string]any {
+	t.Helper()
+	if update == nil || update.Hold {
+		return prev
+	}
+	return hostState(t, update)
+}
+
 func mustRead(t *testing.T, path string) []byte {
 	t.Helper()
 	raw, err := os.ReadFile(path)
@@ -111,15 +123,16 @@ func mustRead(t *testing.T, path string) []byte {
 }
 
 // docServer serves one document and counts full downloads, revalidations,
-// and every request.
+// conditional headers, and every request.
 type docServer struct {
 	*httptest.Server
-	body   atomic.Value // []byte
-	etag   atomic.Value // string
-	status atomic.Int32
-	full   atomic.Int32
-	notMod atomic.Int32
-	all    atomic.Int32
+	body        atomic.Value // []byte
+	etag        atomic.Value // string
+	status      atomic.Int32
+	full        atomic.Int32
+	notMod      atomic.Int32
+	ifNoneMatch atomic.Int32
+	all         atomic.Int32
 }
 
 func newDocServer(t *testing.T, body []byte, etag string) *docServer {
@@ -130,6 +143,9 @@ func newDocServer(t *testing.T, body []byte, etag string) *docServer {
 	s.status.Store(http.StatusOK)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.all.Add(1)
+		if r.Header.Get("If-None-Match") != "" {
+			s.ifNoneMatch.Add(1)
+		}
 		if status := int(s.status.Load()); status != http.StatusOK {
 			w.WriteHeader(status)
 			return

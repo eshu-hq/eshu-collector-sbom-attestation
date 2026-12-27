@@ -16,6 +16,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/command"
 
+	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 )
 
@@ -262,8 +263,9 @@ func TestRunnerEmitsTheCursorBesideTheResult(t *testing.T) {
 		update *scopecursor.Update
 		want   string
 	}{
-		"advance": {update, `"cursor":{"cursor_value":"sha256:abc","etag":"\"v1\"","metadata":`},
-		"hold":    {scopecursor.Hold(), `"cursor":{"hold":true}`},
+		"advance":  {update, `"cursor":{"cursor_value":"sha256:abc","etag":"\"v1\"","metadata":`},
+		"sentinel": {&scopecursor.Update{CursorValue: collector.UnconfirmedCursorValue}, `"cursor":{"cursor_value":"sbom-attestation-unconfirmed"}`},
+		"hold":     {scopecursor.Hold(), `"cursor":{"hold":true}`},
 	} {
 		var plain, withCursor bytes.Buffer
 		handler := func(_ context.Context, request sdk.Request) (sdk.Result, error) { return okResult(request), nil }

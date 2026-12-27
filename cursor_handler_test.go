@@ -4,6 +4,11 @@
 package collector
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"net/http"
 	"strings"
 	"testing"
@@ -15,9 +20,8 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 )
 
-// goodSBOM and otherSBOM collect without warning facts, so a scan of either
-// may advance the cursor. (cyclonedx_image_subject carries three routine
-// parser warnings, which hold it.)
+// goodSBOM and otherSBOM collect without warning facts; cyclonedx_image_subject
+// carries only routine deterministic parser warnings and also advances.
 const (
 	goodSBOM  = "document/testdata/cyclonedx_nested.json"
 	otherSBOM = "document/testdata/cyclonedx_properties.json"
@@ -238,18 +242,65 @@ func mustAdvance(t *testing.T, rig *cursorRig, config map[string]any) *scopecurs
 	return update
 }
 
-func TestDegradedScanHoldsTheCursor(t *testing.T) {
+func TestRoutineParserWarningsStillAdvanceAndShortCircuit(t *testing.T) {
 	t.Parallel()
-	for _, fixture := range []string{"cyclonedx_malformed", "cyclonedx_image_subject"} {
-		t.Run(fixture, func(t *testing.T) {
-			t.Parallel()
-			server := newDocServer(t, mustRead(t, "document/testdata/"+fixture+".json"), `"v1"`)
-			requireHeld(t, newCursorRig(t), testConfig(server.URL))
-		})
+	body := mustRead(t, "document/testdata/cyclonedx_image_subject.json")
+	server := newDocServer(t, body, `"v1"`)
+	config := testConfig(server.URL)
+	rig := newCursorRig(t)
+
+	first, advance := rig.claim(config, nil)
+	requireComplete(t, first)
+	if advance == nil || advance.Hold || advance.CursorValue != bodyDigest(body) || advance.ETag != `"v1"` {
+		t.Fatalf("routine-warning cursor = %+v, want clean advance to body digest", advance)
+	}
+	second, preserved := rig.claim(config, applyHostCursor(t, nil, advance))
+	requireUnchanged(t, second)
+	if preserved == nil || preserved.CursorValue != advance.CursorValue {
+		t.Fatalf("preserved cursor = %+v, want %+v", preserved, advance)
 	}
 }
 
-func requireHeld(t *testing.T, rig *cursorRig, config map[string]any) {
+func TestDegradedScanEmitsUnconfirmedSentinel(t *testing.T) {
+	t.Parallel()
+	t.Run("malformed_sbom", func(t *testing.T) {
+		t.Parallel()
+		server := newDocServer(t, mustRead(t, "document/testdata/cyclonedx_malformed.json"), `"v1"`)
+		requireSentinel(t, newCursorRig(t), testConfig(server.URL))
+	})
+	t.Run("signature_verification_failed", func(t *testing.T) {
+		t.Parallel()
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pubPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+		stmt := []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[{"name":"app","digest":{"sha256":"` + strings.Repeat("a", 64) + `"}}],"predicateType":"https://example.com/pred","predicate":{}}`)
+		server := newDocServer(t, stmt, `"v1"`)
+		config := map[string]any{
+			"collector_instance_id": "sbom-attestation-test",
+			"targets": []any{map[string]any{
+				"scope_id": "sbom://configured/attestation", "source_type": "configured_source",
+				"artifact_kind": "attestation", "document_format": "in_toto",
+				"document_url": server.URL + "/att.json", "cosign_public_key_env": "TEST_COSIGN_PUBKEY",
+			}},
+		}
+		rig := newCursorRig(t)
+		rig.getenv = func(k string) string {
+			if k == "TEST_COSIGN_PUBKEY" {
+				return pubPEM
+			}
+			return ""
+		}
+		requireSentinel(t, rig, config)
+	})
+}
+
+func requireSentinel(t *testing.T, rig *cursorRig, config map[string]any) {
 	t.Helper()
 	result, update := rig.claim(config, nil)
 	warned := false
@@ -259,15 +310,95 @@ func requireHeld(t *testing.T, rig *cursorRig, config map[string]any) {
 	if result.State != sdk.ResultComplete || !warned {
 		t.Fatalf("result = %s warned=%v, want a complete scan carrying a warning fact", result.State, warned)
 	}
-	if update == nil || !update.Hold || update.CursorValue != "" || len(update.Metadata) != 0 {
-		t.Fatalf("cursor = %+v, want the explicit hold", update)
+	if update == nil || update.Hold || update.CursorValue != UnconfirmedCursorValue ||
+		update.ETag != "" || update.Serial != "" || update.WatermarkAt != "" || len(update.Metadata) != 0 {
+		t.Fatalf("cursor = %+v, want unconfirmed sentinel with empty etag/metadata and hold=false", update)
 	}
 	raw, err := scopecursor.MarshalResult(result, update)
-	if err != nil || !strings.Contains(string(raw), `"cursor":{"hold":true}`) {
-		t.Fatalf("wire = %v, %v, want a hold cursor", string(raw), err)
+	if err != nil || !strings.Contains(string(raw), `"cursor":{"cursor_value":"sbom-attestation-unconfirmed"}`) {
+		t.Fatalf("wire = %v, %v, want exact unconfirmed sentinel cursor", string(raw), err)
 	}
-	if !strings.Contains(rig.log.String(), `"cursor_decision":"held"`) {
-		t.Fatalf("log = %q, want the held decision", rig.log.String())
+	if !strings.Contains(rig.log.String(), `"cursor_decision":"held"`) || !strings.Contains(rig.log.String(), `"reason":"unconfirmed_sentinel"`) {
+		t.Fatalf("log = %q, want held decision with unconfirmed_sentinel reason", rig.log.String())
+	}
+}
+
+// TestCleanDegradedCleanCommitsFullAndNeverUnchanged proves the binding
+// stale-cursor sentinel invariant: clean(A) -> degraded(B) -> clean(A) MUST
+// overwrite the stored cursor with the unconfirmed sentinel during B so that
+// returning to A commits A in full instead of emitting ResultUnchanged against
+// stale pre-degradation state (and never sends If-None-Match on a stored sentinel).
+func TestCleanDegradedCleanCommitsFullAndNeverUnchanged(t *testing.T) {
+	t.Parallel()
+	cleanA := mustRead(t, goodSBOM)
+	degradedB := mustRead(t, "document/testdata/cyclonedx_malformed.json")
+	server := newDocServer(t, cleanA, `"v1"`)
+	config := testConfig(server.URL)
+	rig := newCursorRig(t)
+
+	// Claim 1: clean(A) advances the cursor to A's digest and ETag.
+	res1, upd1 := rig.claim(config, nil)
+	requireComplete(t, res1)
+	if upd1 == nil || upd1.CursorValue != bodyDigest(cleanA) || upd1.ETag != `"v1"` {
+		t.Fatalf("claim 1 cursor = %+v, want clean advance for A", upd1)
+	}
+	stored := applyHostCursor(t, nil, upd1)
+
+	// Claim 2: upstream becomes degraded(B); must emit the unconfirmed sentinel
+	// (hold: false, empty etag/metadata) and never copy A's digest into freshness_hint.
+	server.set(degradedB, `"v2"`)
+	res2, upd2 := rig.claim(config, stored)
+	requireComplete(t, res2)
+	if upd2 == nil || upd2.Hold || upd2.CursorValue != UnconfirmedCursorValue ||
+		upd2.ETag != "" || len(upd2.Metadata) != 0 {
+		t.Fatalf("claim 2 cursor = %+v, want unconfirmed sentinel", upd2)
+	}
+	if res2.Generation.FreshnessHint == res1.Generation.FreshnessHint || res2.Generation.FreshnessHint == upd1.CursorValue {
+		t.Fatalf("degraded claim 2 copied stale clean digest into freshness_hint: %q", res2.Generation.FreshnessHint)
+	}
+	stored = applyHostCursor(t, stored, upd2)
+
+	// Claim 3a: still degraded(B) with stored sentinel; must NOT send If-None-Match
+	// and must NOT return ResultUnchanged.
+	condBefore := server.ifNoneMatch.Load()
+	res3a, upd3a := rig.claim(config, stored)
+	requireComplete(t, res3a)
+	if server.ifNoneMatch.Load() != condBefore {
+		t.Fatalf("stored sentinel triggered conditional GET: ifNoneMatch = %d (was %d)", server.ifNoneMatch.Load(), condBefore)
+	}
+	if upd3a == nil || upd3a.CursorValue != UnconfirmedCursorValue {
+		t.Fatalf("claim 3a cursor = %+v, want unconfirmed sentinel", upd3a)
+	}
+	if !strings.Contains(rig.log.String(), `"reason":"unconfirmed_cursor"`) {
+		t.Fatalf("claim 3a log = %q, want unconfirmed_cursor miss reason", rig.log.String())
+	}
+	stored = applyHostCursor(t, stored, upd3a)
+
+	// Claim 3b: upstream returns to clean(A) with original ETag "v1"; must NOT
+	// send If-None-Match, must NOT emit ResultUnchanged, and MUST commit A in full.
+	server.set(cleanA, `"v1"`)
+	condBefore = server.ifNoneMatch.Load()
+	res3b, upd3b := rig.claim(config, stored)
+	requireComplete(t, res3b)
+	if server.ifNoneMatch.Load() != condBefore || server.notMod.Load() != 0 {
+		t.Fatalf("claim 3b sent conditional GET or got 304: ifNoneMatch=%d notMod=%d", server.ifNoneMatch.Load(), server.notMod.Load())
+	}
+	if res3b.Generation.FreshnessHint != res1.Generation.FreshnessHint || len(res3b.Facts) != len(res1.Facts) {
+		t.Fatalf("claim 3b facts=%d hint=%q, want full A facts=%d hint=%q", len(res3b.Facts), res3b.Generation.FreshnessHint, len(res1.Facts), res1.Generation.FreshnessHint)
+	}
+	if upd3b == nil || upd3b.Hold || upd3b.CursorValue != bodyDigest(cleanA) || upd3b.ETag != `"v1"` {
+		t.Fatalf("claim 3b cursor = %+v, want re-advance to clean A", upd3b)
+	}
+
+	// Adversarial stored sentinel carrying matching guard metadata and ETag
+	// must still be untrusted and never issue a conditional GET.
+	tampered := hostState(t, upd1)
+	tampered["cursor_value"] = UnconfirmedCursorValue
+	condBefore = server.ifNoneMatch.Load()
+	resAdv, _ := rig.claim(config, tampered)
+	requireComplete(t, resAdv)
+	if server.ifNoneMatch.Load() != condBefore {
+		t.Fatalf("tampered sentinel triggered conditional GET")
 	}
 }
 

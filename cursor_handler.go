@@ -27,8 +27,10 @@ import (
 // equals the cursor value, the claim completes as unchanged with no facts and
 // without downloading, parsing, or verifying the document where the provider
 // can tell (an OCI referrer listing reads no manifest or blob). Otherwise it
-// collects in full and advances the cursor, holds it when the scan was
-// degraded, and emits none on a retryable or terminal result.
+// collects in full and advances the cursor, emits the unconfirmed sentinel
+// ("sbom-attestation-unconfirmed", hold: false, empty etag/metadata) when the
+// scan is partial or degraded so any prior clean cursor is cleared, and emits
+// no cursor on a retryable or terminal result.
 func (h Handler) HandleWithCursor(ctx context.Context, request sdk.Request) (sdk.Result, *scopecursor.Update, error) {
 	started := h.now()
 	claim := request.Claim
@@ -49,7 +51,7 @@ func (h Handler) HandleWithCursor(ctx context.Context, request sdk.Request) (sdk
 		})
 		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
 	}
-	run := h.newCursorRun(settings, claim, state, found && invalid == "")
+	run := h.newCursorRun(settings, claim, state, found && invalid == "", invalid)
 	settings.Source.Provider = run.rec
 	source, err := h.newSource(settings.Source)
 	if err != nil {
@@ -105,8 +107,8 @@ func (h Handler) HandleWithCursor(ctx context.Context, request sdk.Request) (sdk
 	update := cursorUpdateFor(result, run.rec.obs, run.fingerprint, h.now())
 	switch {
 	case update == nil:
-	case update.Hold:
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionHeld, "")
+	case update.CursorValue == UnconfirmedCursorValue:
+		scopecursor.LogDecision(h.Log, scopecursor.DecisionHeld, "unconfirmed_sentinel")
 	default:
 		scopecursor.LogDecision(h.Log, scopecursor.DecisionAdvanced, "")
 	}

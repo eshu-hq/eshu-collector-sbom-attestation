@@ -225,3 +225,46 @@ func TestCursorCarriesNoSecretOrURL(t *testing.T) {
 		t.Fatalf("Metadata = %v, want exactly the three guard keys", update.Metadata)
 	}
 }
+
+// TestOCICleanDegradedCleanCommitsFull proves the stale-cursor sentinel
+// invariant for oci_referrer targets: when a newer malformed referrer is
+// attached and then removed (restoring the original clean referrer index),
+// the third claim collects in full rather than returning ResultUnchanged.
+func TestOCICleanDegradedCleanCommitsFull(t *testing.T) {
+	t.Parallel()
+	reg := newOCIRegistry(t)
+	reg.attach(t, cdxArtifactType, mustRead(t, nestedSBOMBody), "2026-01-01T00:00:00Z")
+	rig := ociRig(t, reg)
+	config := ociConfig(reg, nil)
+
+	res1, upd1 := rig.claim(config, nil)
+	requireComplete(t, res1)
+	if upd1 == nil || upd1.Hold || !strings.HasPrefix(upd1.CursorValue, "sha256:") {
+		t.Fatalf("claim 1 cursor = %+v, want clean OCI index advance", upd1)
+	}
+	stored := applyHostCursor(t, nil, upd1)
+
+	// Attach a newer malformed SBOM referrer so claim 2 collects a degraded scan.
+	reg.attach(t, cdxArtifactType, mustRead(t, "document/testdata/cyclonedx_malformed.json"), "2026-02-01T00:00:00Z")
+	res2, upd2 := rig.claim(config, stored)
+	requireComplete(t, res2)
+	if upd2 == nil || upd2.Hold || upd2.CursorValue != UnconfirmedCursorValue || len(upd2.Metadata) != 0 {
+		t.Fatalf("claim 2 cursor = %+v, want unconfirmed sentinel", upd2)
+	}
+	stored = applyHostCursor(t, stored, upd2)
+
+	// Restore the referrer list to the exact initial clean state A.
+	reg.mu.Lock()
+	reg.referrers = reg.referrers[:1]
+	reg.mu.Unlock()
+	reg.resetPaths()
+
+	res3, upd3 := rig.claim(config, stored)
+	requireComplete(t, res3)
+	if reg.countPaths("/blobs/") == 0 {
+		t.Fatalf("claim 3 did not read the restored clean blob: %v", reg.paths)
+	}
+	if upd3 == nil || upd3.Hold || upd3.CursorValue != upd1.CursorValue {
+		t.Fatalf("claim 3 cursor = %+v, want re-advance to %q", upd3, upd1.CursorValue)
+	}
+}

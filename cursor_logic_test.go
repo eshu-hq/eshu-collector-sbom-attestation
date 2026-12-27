@@ -30,9 +30,29 @@ func completeResult(kinds ...string) sdk.Result {
 	return result
 }
 
+func warningFactWithReason(reason string) sdk.Fact {
+	return sdk.Fact{
+		Kind:    document.SBOMWarningFactKind,
+		Payload: map[string]any{"reason": reason},
+	}
+}
+
+func requireUnconfirmedSentinel(t *testing.T, label string, got *scopecursor.Update) {
+	t.Helper()
+	want := &scopecursor.Update{CursorValue: UnconfirmedCursorValue}
+	if got == nil || got.Hold || !reflect.DeepEqual(*got, *want) {
+		t.Errorf("%s update = %+v, want unconfirmed sentinel %+v", label, got, want)
+		return
+	}
+	if err := scopecursor.ValidateUpdate(got); err != nil {
+		t.Errorf("%s ValidateUpdate() error = %v", label, err)
+	}
+}
+
 // TestCursorUpdateForMapsEveryResultState pins the cursor contract per
-// result state: complete and clean advances, partial or degraded holds, and a
-// failure never carries a cursor.
+// result state: complete and clean (including routine deterministic parser
+// warnings) advances, partial or degraded emits the unconfirmed sentinel
+// (never hold:true), and retryable/terminal/unchanged emit none here.
 func TestCursorUpdateForMapsEveryResultState(t *testing.T) {
 	t.Parallel()
 	obs := observation{digest: "sha256:" + strings.Repeat("a", 64), etag: `"v1"`}
@@ -50,25 +70,63 @@ func TestCursorUpdateForMapsEveryResultState(t *testing.T) {
 		t.Fatalf("ValidateUpdate() error = %v", err)
 	}
 
+	// Deterministic parser-only warnings on a valid parsed SBOM still advance
+	// cleanly under the body hash / referrer index digest.
+	for _, reason := range []document.WarningReason{
+		document.WarningReasonMissingSubject,
+		document.WarningReasonAmbiguousSubject,
+		document.WarningReasonDuplicateComponent,
+		document.WarningReasonUnsupportedField,
+		document.WarningReasonComponentMissingIdentity,
+		document.WarningReasonUnattachedRelationship,
+		document.WarningReasonNestingDepthExceeded,
+	} {
+		withRoutine := completeResult("sbom.document")
+		withRoutine.Facts = append(withRoutine.Facts, warningFactWithReason(string(reason)))
+		got := cursorUpdateFor(withRoutine, obs, fp, cursorNow)
+		if got == nil || got.Hold || got.CursorValue != obs.digest || got.ETag != `"v1"` {
+			t.Errorf("routine warning %s update = %+v, want clean advance", reason, got)
+		}
+	}
+
 	partial := completeResult("sbom.document")
 	partial.State = sdk.ResultPartial
 	warningStatus := completeResult("sbom.document")
 	warningStatus.Statuses = []sdk.Status{{Class: sdk.StatusWarning}}
+	failureStatusRow := completeResult("sbom.document")
+	failureStatusRow.Statuses = []sdk.Status{{Class: sdk.StatusFailure}}
 	warningCount := completeResult("sbom.document")
 	warningCount.Statuses = []sdk.Status{{Class: sdk.StatusComplete, WarningCount: 1}}
 	partialStatus := completeResult("sbom.document")
 	partialStatus.Statuses = []sdk.Status{{Class: sdk.StatusComplete, Partial: true}}
+	malformedDoc := completeResult("sbom.document")
+	malformedDoc.Facts = append(malformedDoc.Facts, warningFactWithReason(string(document.WarningReasonMalformedDocument)))
+	malformedSLSA := completeResult("attestation.statement")
+	malformedSLSA.Facts = append(malformedSLSA.Facts, warningFactWithReason("malformed_slsa_predicate"))
+	sigFailedWarn := completeResult("attestation.statement")
+	sigFailedWarn.Facts = append(sigFailedWarn.Facts, warningFactWithReason("signature_verification_failed"))
+	unknownWarn := completeResult("sbom.document")
+	unknownWarn.Facts = append(unknownWarn.Facts, warningFactWithReason("upstream_fetch_truncated"))
+	sigFailedFact := completeResult("attestation.statement")
+	sigFailedFact.Facts = append(sigFailedFact.Facts, sdk.Fact{
+		Kind:    document.AttestationSignatureVerificationFactKind,
+		Payload: map[string]any{"verification_status": string(sigverify.StatusFailed)},
+	})
+
 	for name, result := range map[string]sdk.Result{
-		"partial state":      partial,
-		"sbom.warning fact":  completeResult("sbom.document", document.SBOMWarningFactKind),
-		"warning status":     warningStatus,
-		"warning count":      warningCount,
-		"partial status row": partialStatus,
+		"partial state":                 partial,
+		"sbom.warning without payload":  completeResult("sbom.document", document.SBOMWarningFactKind),
+		"malformed_document warning":    malformedDoc,
+		"malformed_slsa_predicate":      malformedSLSA,
+		"signature_verification_failed": sigFailedWarn,
+		"unknown sbom.warning reason":   unknownWarn,
+		"failed verification fact":      sigFailedFact,
+		"warning status":                warningStatus,
+		"failure status row":            failureStatusRow,
+		"warning count":                 warningCount,
+		"partial status row":            partialStatus,
 	} {
-		held := cursorUpdateFor(result, obs, fp, cursorNow)
-		if held == nil || !held.Hold || !reflect.DeepEqual(*held, *scopecursor.Hold()) {
-			t.Errorf("%s update = %+v, want the explicit hold", name, held)
-		}
+		requireUnconfirmedSentinel(t, name, cursorUpdateFor(result, obs, fp, cursorNow))
 	}
 
 	for _, state := range []sdk.ResultState{sdk.ResultRetryable, sdk.ResultTerminal, sdk.ResultUnchanged} {
@@ -78,24 +136,20 @@ func TestCursorUpdateForMapsEveryResultState(t *testing.T) {
 	}
 }
 
-func TestCursorUpdateForNeedsADigestAndAGuard(t *testing.T) {
+func TestCursorUpdateForEmptyOrInvalidDigestEmitsUnconfirmedSentinel(t *testing.T) {
 	t.Parallel()
-	if got := cursorUpdateFor(completeResult("sbom.document"), observation{}, "sha256:fp", cursorNow); got != nil {
-		t.Fatalf("update with no observed digest = %+v, want none", got)
-	}
+	requireUnconfirmedSentinel(t, "empty digest", cursorUpdateFor(completeResult("sbom.document"), observation{}, "sha256:fp", cursorNow))
+
 	obs := observation{digest: "sha256:" + strings.Repeat("a", 64)}
-	if got := cursorUpdateFor(completeResult("sbom.document"), obs, "", cursorNow); got != nil {
-		t.Fatalf("update with no config fingerprint = %+v, want none", got)
-	}
-	// A degraded scan holds even when no guard could be computed.
-	if got := cursorUpdateFor(completeResult(document.SBOMWarningFactKind), obs, "", cursorNow); got == nil || !got.Hold {
-		t.Fatalf("degraded update without a guard = %+v, want hold", got)
-	}
+	requireUnconfirmedSentinel(t, "empty fingerprint", cursorUpdateFor(completeResult("sbom.document"), obs, "", cursorNow))
+	requireUnconfirmedSentinel(t, "degraded without guard", cursorUpdateFor(completeResult(document.SBOMWarningFactKind), obs, "", cursorNow))
+	requireUnconfirmedSentinel(t, "oversized digest", cursorUpdateFor(completeResult("sbom.document"), observation{digest: strings.Repeat("x", scopecursor.MaxCursorValueBytes+1)}, "sha256:fp", cursorNow))
+
 	// An ETag the wire refuses is dropped, not carried.
 	obs.etag = strings.Repeat("e", scopecursor.MaxETagBytes+1)
 	got := cursorUpdateFor(completeResult("sbom.document"), obs, "sha256:fp", cursorNow)
-	if got == nil || got.ETag != "" || scopecursor.ValidateUpdate(got) != nil {
-		t.Fatalf("update with an oversized ETag = %+v, want a valid update without it", got)
+	if got == nil || got.CursorValue != obs.digest || got.ETag != "" || scopecursor.ValidateUpdate(got) != nil {
+		t.Fatalf("update with an oversized ETag = %+v, want a valid advance without it", got)
 	}
 }
 

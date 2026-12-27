@@ -6,6 +6,7 @@ package collector
 import (
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,6 +32,11 @@ const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000
 // release.yml only publishes v<manifestVersion> (or a v<manifestVersion>-*
 // prerelease such as a QA pre-release). Bump this test with manifest.yaml.
 const manifestVersion = "0.3.0"
+
+// manifestCompatibleCore is the minimum Eshu core range required by this
+// collector. Release E emits top-level "cursor" (eshu-hq/eshu#13386), which
+// tagged cores prior to v0.1.1 reject fail-closed on decode.
+const manifestCompatibleCore = ">=0.1.1 <0.2.0"
 
 // isPlaceholderImage reports whether image names the placeholder digest.
 func isPlaceholderImage(image string) bool {
@@ -102,6 +108,9 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	}
 	if manifest.Metadata.Version != manifestVersion {
 		t.Fatalf("manifest version = %q, want %q", manifest.Metadata.Version, manifestVersion)
+	}
+	if manifest.Spec.CompatibleCore != manifestCompatibleCore {
+		t.Fatalf("manifest compatibleCore = %q, want %q", manifest.Spec.CompatibleCore, manifestCompatibleCore)
 	}
 	if len(manifest.Spec.Artifacts) == 0 {
 		t.Fatal("manifest declares no artifacts")
@@ -197,6 +206,98 @@ func TestManifestDeclaresExactlyOneCollectorKind(t *testing.T) {
 	if manifest.Spec.CollectorKinds[0] != runtime.CollectorKind {
 		t.Fatalf("collectorKinds = %v, want [%q] (the activation scope kind)", manifest.Spec.CollectorKinds, runtime.CollectorKind)
 	}
+}
+
+// TestManifestCompatibleCoreFloor pins the Release E compatibleCore floor:
+// tagged cores before v0.1.1 reject top-level "cursor" on decode, while
+// v0.1.1+ (below 0.2.0) accept it.
+func TestManifestCompatibleCoreFloor(t *testing.T) {
+	t.Parallel()
+
+	manifest := loadManifest(t)
+	if manifest.Spec.CompatibleCore != manifestCompatibleCore {
+		t.Fatalf("compatibleCore = %q, want %q", manifest.Spec.CompatibleCore, manifestCompatibleCore)
+	}
+	for version, want := range map[string]bool{
+		"0.0.5": false,
+		"0.1.0": false,
+		"0.1.1": true,
+		"0.1.9": true,
+		"0.2.0": false,
+	} {
+		if got := semverInRange(t, version, manifest.Spec.CompatibleCore); got != want {
+			t.Errorf("core %s against %q = %v, want %v", version, manifest.Spec.CompatibleCore, got, want)
+		}
+	}
+}
+
+func semverInRange(t *testing.T, version, expr string) bool {
+	t.Helper()
+	got := parseSemverTuple(t, version)
+	for _, clause := range strings.Fields(expr) {
+		var op, target string
+		switch {
+		case strings.HasPrefix(clause, ">="):
+			op, target = ">=", clause[2:]
+		case strings.HasPrefix(clause, "<="):
+			op, target = "<=", clause[2:]
+		case strings.HasPrefix(clause, ">"):
+			op, target = ">", clause[1:]
+		case strings.HasPrefix(clause, "<"):
+			op, target = "<", clause[1:]
+		default:
+			t.Fatalf("unsupported compatibleCore clause %q", clause)
+		}
+		cmp := compareSemverTuple(got, parseSemverTuple(t, target))
+		switch op {
+		case ">=":
+			if cmp < 0 {
+				return false
+			}
+		case "<=":
+			if cmp > 0 {
+				return false
+			}
+		case ">":
+			if cmp <= 0 {
+				return false
+			}
+		case "<":
+			if cmp >= 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func parseSemverTuple(t *testing.T, raw string) [3]int {
+	t.Helper()
+	parts := strings.Split(strings.TrimPrefix(raw, "v"), ".")
+	if len(parts) != 3 {
+		t.Fatalf("invalid semver %q", raw)
+	}
+	var out [3]int
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			t.Fatalf("invalid semver %q: %v", raw, err)
+		}
+		out[i] = n
+	}
+	return out
+}
+
+func compareSemverTuple(a, b [3]int) int {
+	for i := range a {
+		if a[i] < b[i] {
+			return -1
+		}
+		if a[i] > b[i] {
+			return 1
+		}
+	}
+	return 0
 }
 
 // TestEmbeddedManifestMatchesFile proves the binary ships the checked-in

@@ -26,6 +26,9 @@
 // (an OCI referrer index, or the document body or its ETag) short-circuits
 // the claim to an unchanged result with no facts and, for OCI referrers, no
 // manifest or blob read. Anything else collects in full and advances the
-// cursor; a degraded scan holds it; failures carry none. cursor.go holds the
-// decision logic and cursor_fingerprint.go the persisted guard.
+// cursor; a partial or degraded scan emits the unconfirmed sentinel
+// ("sbom-attestation-unconfirmed" with hold: false and empty etag/metadata)
+// to clear any prior clean cursor; retryable and terminal failures carry none.
+// cursor.go holds the decision logic and cursor_fingerprint.go the persisted
+// guard.
 package collector
