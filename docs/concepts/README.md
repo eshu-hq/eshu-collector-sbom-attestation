@@ -14,7 +14,22 @@ For an `oci_referrer` target the collector asks the registry which documents are
 
 ## How a run can end
 
-A run ends as `complete`, `retryable` (try again later, say after throttling or for a scope with no configured target), or `terminal` (stop, a person needs to fix the setup first). Requests are capped at 1 MiB and results at 32 MiB.
+A run ends as `complete`, `unchanged` (the saved note still matches, see below), `retryable` (try again later, say after throttling or for a scope with no configured target), or `terminal` (stop, a person needs to fix the setup first). Requests are capped at 1 MiB and results at 32 MiB.
+
+## Skipping work that has not changed
+
+Eshu can hand the collector a small saved note about the last full collection of a scope. It arrives in the request config as `host_scope_cursor`; the collector reads it, removes it before parsing the rest of the config, and treats anything malformed as no note at all, so a bad note costs one full collection and never fails a claim.
+
+The note holds a fingerprint of the target (its settings and trust policy, never a credential or a URL), a digest of what the source looked like, and the time of the last full collection. When all three still match, the 24 hour limit has not passed, and the source digest is the same, the claim ends as `unchanged` with no facts, and Eshu keeps what it already has.
+
+What "the same" means depends on the target:
+
+- An `oci_referrer` target digests the image digest together with every referrer attached to it (digest, media type, artifact type, size, created time), because SBOMs and attestations are often attached to an image that never changes. The check lists referrers and reads no manifest or blob. A pinned `referrer_digest` names fixed content, so its check needs no network at all.
+- A `configured_source` target digests the document body. When the server sent an `ETag` the collector asks again with `If-None-Match`, and a `304` ends the claim without a download.
+
+Routine parser `sbom.warning` facts on a valid parsed SBOM (such as `unsupported_field`, `duplicate_component_identity`, `component_missing_identity`, `missing_subject`, `ambiguous_subject`, `unattached_relationship`, or `nesting_depth_exceeded`) are deterministic properties of that document, so a complete verified scan carrying only those warnings still advances the cursor and can answer `unchanged` on the next claim.
+
+A scan that is partial or degraded (a malformed document or SLSA predicate, a failed signature verification, an unrecognized warning reason, a warning/failure/partial status row, or a missing digest) never emits `hold: true`. Instead, it writes the unconfirmed sentinel (`cursor_value: "sbom-attestation-unconfirmed"` with `hold: false` and empty `etag`, `serial`, `watermark_at`, and `metadata`). Writing that sentinel overwrites and clears any prior clean cursor, so if the source later returns to an earlier clean document, the next claim collects in full instead of short-circuiting as `unchanged` against stale pre-degradation state. A stored unconfirmed sentinel never triggers a conditional `If-None-Match` GET and never matches as `unchanged`. Retryable and terminal results never carry a `"cursor"` object. Bump `DigestVersion` in `cursor.go` whenever a change alters what an unchanged document produces.
 
 ## The facts, in one breath
 

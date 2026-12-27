@@ -17,4 +17,18 @@
 // parsing stays in document/, signature verification in sigverify/, source
 // redaction uses the SDK urlredact package, and stable identity comes from
 // the SDK factschema/packageidentity package.
+//
+// Host scope cursor (Class B): Handler.HandleWithCursor reads the optional
+// Config["host_scope_cursor"] note the host injects, strips it before config
+// parsing, and fails open on a malformed one. The note is trusted only when
+// its config_fingerprint and digest_version guards match and its full_at is
+// under BackstopAge old. A trusted note whose freshness digest still holds
+// (an OCI referrer index, or the document body or its ETag) short-circuits
+// the claim to an unchanged result with no facts and, for OCI referrers, no
+// manifest or blob read. Anything else collects in full and advances the
+// cursor; a partial or degraded scan emits the unconfirmed sentinel
+// ("sbom-attestation-unconfirmed" with hold: false and empty etag/metadata)
+// to clear any prior clean cursor; retryable and terminal failures carry none.
+// cursor.go holds the decision logic and cursor_fingerprint.go the persisted
+// guard.
 package collector

@@ -72,7 +72,25 @@ func (p HTTPProvider) FetchDocument(ctx context.Context, target runtime.TargetCo
 // referrer manifest digest, so facts stay keyed to the exact artifact read.
 func (p HTTPProvider) fetchReferrer(ctx context.Context, target runtime.TargetConfig) (runtime.Document, error) {
 	client := ociref.Client{HTTPClient: p.client(), Getenv: p.Getenv, Now: p.Now}
-	result, err := client.Fetch(ctx, ociref.Request{
+	result, err := client.Fetch(ctx, p.ociRequest(target))
+	if err != nil {
+		return runtime.Document{}, fmt.Errorf("oci referrer: %w", err)
+	}
+	return runtime.Document{
+		Body:           result.Body,
+		SourceURI:      result.SourceURI,
+		SourceRecordID: result.ManifestDigest,
+		MediaType:      boundedMediaType(result.MediaType),
+		ObservedAt:     p.observedAt(),
+		IndexDigest:    result.IndexDigest,
+	}, nil
+}
+
+// ociRequest maps an oci_referrer target onto the registry request, shared by
+// the document fetch and the index probe so both authenticate and discover
+// identically.
+func (p HTTPProvider) ociRequest(target runtime.TargetConfig) ociref.Request {
+	return ociref.Request{
 		Provider:       target.Provider,
 		Registry:       target.Registry,
 		Repository:     target.Repository,
@@ -89,17 +107,7 @@ func (p HTTPProvider) fetchReferrer(ctx context.Context, target runtime.TargetCo
 			SessionToken:    target.AWSSessionToken,
 		},
 		MaxBytes: target.MaxBytes,
-	})
-	if err != nil {
-		return runtime.Document{}, fmt.Errorf("oci referrer: %w", err)
 	}
-	return runtime.Document{
-		Body:           result.Body,
-		SourceURI:      result.SourceURI,
-		SourceRecordID: result.ManifestDigest,
-		MediaType:      boundedMediaType(result.MediaType),
-		ObservedAt:     p.observedAt(),
-	}, nil
 }
 
 // artifactTypes is the target's explicit artifact_type, else the format's
@@ -119,18 +127,30 @@ func (p HTTPProvider) observedAt() time.Time {
 }
 
 func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig, rawURL string) (runtime.Document, error) {
+	doc, _, err := p.getURL(ctx, target, rawURL, "")
+	return doc, err
+}
+
+// getURL is one GET of the configured document URL. A non-empty ifNoneMatch
+// revalidates a stored copy: a 304 then reports notModified with no document.
+// Without it a 304 is not a statement about any copy we hold, so it stays the
+// ordinary status error.
+func (p HTTPProvider) getURL(ctx context.Context, target runtime.TargetConfig, rawURL, ifNoneMatch string) (doc runtime.Document, notModified bool, err error) {
 	trimmed := strings.TrimSpace(rawURL)
 	if trimmed == "" {
-		return runtime.Document{}, fmt.Errorf("document_url is required")
+		return runtime.Document{}, false, fmt.Errorf("document_url is required")
 	}
 	if urlredact.CarriesUserinfo(trimmed) {
-		return runtime.Document{}, fmt.Errorf("document_url carries a credential: configure an explicit source_record_id and carry credentials by *_env reference")
+		return runtime.Document{}, false, fmt.Errorf("document_url carries a credential: configure an explicit source_record_id and carry credentials by *_env reference")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, trimmed, nil)
 	if err != nil {
-		return runtime.Document{}, sourceHTTPTransportError("sbom_attestation", err)
+		return runtime.Document{}, false, sourceHTTPTransportError("sbom_attestation", err)
 	}
 	request.Header.Set("Accept", "application/json")
+	if ifNoneMatch != "" {
+		request.Header.Set("If-None-Match", ifNoneMatch)
+	}
 	// Validation admits at most one credential shape, so exactly one of
 	// these sets Authorization.
 	switch {
@@ -141,11 +161,14 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 	}
 	response, err := p.client().Do(request)
 	if err != nil {
-		return runtime.Document{}, sourceHTTPTransportError("sbom_attestation", err)
+		return runtime.Document{}, false, sourceHTTPTransportError("sbom_attestation", err)
 	}
 	defer func() { _ = response.Body.Close() }()
+	if ifNoneMatch != "" && response.StatusCode == http.StatusNotModified {
+		return runtime.Document{}, true, nil
+	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return runtime.Document{}, sourceHTTPStatusError("sbom_attestation", response.StatusCode, response.Header)
+		return runtime.Document{}, false, sourceHTTPStatusError("sbom_attestation", response.StatusCode, response.Header)
 	}
 	limit := target.MaxBytes
 	if limit <= 0 {
@@ -153,7 +176,7 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil {
-		return runtime.Document{}, sourceHTTPDecodeError("sbom_attestation", err)
+		return runtime.Document{}, false, sourceHTTPDecodeError("sbom_attestation", err)
 	}
 	return runtime.Document{
 		Body:           body,
@@ -161,7 +184,9 @@ func (p HTTPProvider) fetchURL(ctx context.Context, target runtime.TargetConfig,
 		SourceRecordID: "",
 		MediaType:      boundedMediaType(response.Header.Get("Content-Type")),
 		ObservedAt:     p.observedAt(),
-	}, nil
+		IndexDigest:    contentDigest(body),
+		ETag:           usableETag(response.Header.Get("ETag")),
+	}, false, nil
 }
 
 func (p HTTPProvider) client() *http.Client {

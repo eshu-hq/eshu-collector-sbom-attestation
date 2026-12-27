@@ -24,6 +24,11 @@
 //     every manifest and blob is checked against its content digest. The
 //     referrer manifest must name the configured subject.
 //
+// [Client.Index] runs steps 1 and 2 only and digests the whole referrer
+// listing (see its comment), so a caller can tell that nothing was attached,
+// removed, or replaced without reading any manifest or blob. [Client.Fetch]
+// reports the same digest for the listing it chose its document from.
+//
 // HTTP failures surface as transport.HTTPError so callers keep the
 // retryable/terminal status mapping. [ErrReferrerNotFound],
 // [ErrAmbiguousReferrer], [ErrIntegrity], and [ErrTooLarge] classify the
