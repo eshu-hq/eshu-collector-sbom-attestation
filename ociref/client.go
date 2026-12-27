@@ -99,7 +99,10 @@ type Result struct {
 	ArtifactType   string
 	ManifestDigest string
 	LayerDigest    string
-	SourceURI      string
+	// IndexDigest is the [Client.Index] value of the referrer listing this
+	// document was chosen from.
+	IndexDigest string
+	SourceURI   string
 }
 
 // Fetch discovers (unless pinned), verifies, and downloads one referrer
@@ -108,30 +111,26 @@ func (c Client) Fetch(ctx context.Context, req Request) (Result, error) {
 	if err := CheckRequest(req); err != nil {
 		return Result{}, err
 	}
-	host, err := parseRegistry(req.Registry)
+	s, err := c.newSession(ctx, req)
 	if err != nil {
 		return Result{}, err
 	}
-	repo := strings.Trim(strings.TrimSpace(req.Repository), "/")
 	subject := strings.TrimSpace(req.SubjectDigest)
 	pinned := strings.TrimSpace(req.ReferrerDigest)
-	if len(req.ArtifactTypes) == 0 {
-		return Result{}, errors.New("at least one accepted artifact type is required")
-	}
 	limit := req.MaxBytes
 	if limit <= 0 {
 		limit = defaultMaxBytes
 	}
-	s := &session{client: c, host: host, repo: repo, provider: strings.TrimSpace(req.Provider)}
-	if err := s.initAuth(ctx, req); err != nil {
-		return Result{}, err
-	}
 	manifestDigest := pinned
+	indexDigest := pinnedIndexDigest(subject, pinned)
 	if manifestDigest == "" {
 		descs, err := s.referrers(ctx, subject)
 		if err != nil {
 			return Result{}, err
 		}
+		// Taken from the very listing the document is chosen from, so the
+		// recorded index can never be newer than the content read.
+		indexDigest = listingIndexDigest(subject, descs)
 		chosen, err := chooseReferrer(descs, req.ArtifactTypes)
 		if err != nil {
 			return Result{}, err
@@ -169,7 +168,8 @@ func (c Client) Fetch(ctx context.Context, req Request) (Result, error) {
 		ArtifactType:   boundedType(artifactType),
 		ManifestDigest: manifestDigest,
 		LayerDigest:    layer.Digest,
-		SourceURI:      "oci://" + host + "/" + repo + "@" + manifestDigest,
+		IndexDigest:    indexDigest,
+		SourceURI:      "oci://" + s.host + "/" + s.repo + "@" + manifestDigest,
 	}, nil
 }
 

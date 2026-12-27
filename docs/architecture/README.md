@@ -25,4 +25,4 @@ Exact versions from `go.mod`. Please don't substitute another SDK line.
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
-The component ID is `dev.eshu.collector.sbom-attestation`, version `0.2.0`, collector kind `sbom_attestation`. It declares support for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1` over the process adapter, all recorded in [manifest.yaml](../../manifest.yaml). Check that range against your core version before enabling it. A mismatch makes the host refuse the component.
+The component ID is `dev.eshu.collector.sbom-attestation`, version `0.3.0`, collector kind `sbom_attestation`. It declares support for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1` over the process adapter, all recorded in [manifest.yaml](../../manifest.yaml). Check that range against your core version before enabling it. A mismatch makes the host refuse the component.

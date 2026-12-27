@@ -14,7 +14,20 @@ For an `oci_referrer` target the collector asks the registry which documents are
 
 ## How a run can end
 
-A run ends as `complete`, `retryable` (try again later, say after throttling or for a scope with no configured target), or `terminal` (stop, a person needs to fix the setup first). Requests are capped at 1 MiB and results at 32 MiB.
+A run ends as `complete`, `unchanged` (the saved note still matches, see below), `retryable` (try again later, say after throttling or for a scope with no configured target), or `terminal` (stop, a person needs to fix the setup first). Requests are capped at 1 MiB and results at 32 MiB.
+
+## Skipping work that has not changed
+
+Eshu can hand the collector a small saved note about the last full collection of a scope. It arrives in the request config as `host_scope_cursor`; the collector reads it, removes it before parsing the rest of the config, and treats anything malformed as no note at all, so a bad note costs one full collection and never fails a claim.
+
+The note holds a fingerprint of the target (its settings and trust policy, never a credential or a URL), a digest of what the source looked like, and the time of the last full collection. When all three still match, the 24 hour limit has not passed, and the source digest is the same, the claim ends as `unchanged` with no facts, and Eshu keeps what it already has.
+
+What "the same" means depends on the target:
+
+- An `oci_referrer` target digests the image digest together with every referrer attached to it (digest, media type, artifact type, size, created time), because SBOMs and attestations are often attached to an image that never changes. The check lists referrers and reads no manifest or blob. A pinned `referrer_digest` names fixed content, so its check needs no network at all.
+- A `configured_source` target digests the document body. When the server sent an `ETag` the collector asks again with `If-None-Match`, and a `304` ends the claim without a download.
+
+A scan that finished with warnings, or only partly, tells Eshu to hold its saved note, so a degraded scan never becomes the baseline. Documents that routinely produce parser warnings are therefore collected in full on every claim, as they were before. Retryable and terminal results never carry a note. Bump `DigestVersion` in `cursor.go` whenever a change alters what an unchanged document produces.
 
 ## The facts, in one breath
 

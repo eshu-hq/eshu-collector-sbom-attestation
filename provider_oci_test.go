@@ -35,6 +35,9 @@ type ociRegistry struct {
 	mu        sync.Mutex
 	content   map[string][]byte
 	referrers []map[string]any
+	// paths records every request path, so a test can prove which reads a
+	// claim made.
+	paths []string
 }
 
 func newOCIRegistry(t *testing.T) *ociRegistry {
@@ -43,6 +46,7 @@ func newOCIRegistry(t *testing.T) *ociRegistry {
 	reg.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reg.mu.Lock()
 		defer reg.mu.Unlock()
+		reg.paths = append(reg.paths, r.URL.Path)
 		prefix := "/v2/" + ociRepo + "/"
 		rest, ok := strings.CutPrefix(r.URL.Path, prefix)
 		if !ok {
@@ -223,4 +227,24 @@ func TestHandleClassifiesOCIReferrerFailures(t *testing.T) {
 	if len(result.Facts) != 0 {
 		t.Fatal("failure result carries facts")
 	}
+}
+
+// countPaths reports how many recorded requests contain part.
+func (r *ociRegistry) countPaths(part string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, p := range r.paths {
+		if strings.Contains(p, part) {
+			n++
+		}
+	}
+	return n
+}
+
+// resetPaths forgets recorded requests, so a test can count one claim alone.
+func (r *ociRegistry) resetPaths() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.paths = nil
 }

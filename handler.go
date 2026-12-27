@@ -76,6 +76,9 @@ type Handler struct {
 	// runtime.NewClaimedSource with the standalone HTTP provider. Tests stub
 	// it to inject a fake provider without HTTP.
 	NewSource func(runtime.SourceConfig) (*runtime.ClaimedSource, error)
+	// Provider fetches documents; nil uses HTTPProvider. Tests set it to
+	// point the real provider at a local registry.
+	Provider runtime.DocumentProvider
 }
 
 func (h Handler) now() time.Time {
@@ -102,68 +105,11 @@ func (h Handler) newSource(config runtime.SourceConfig) (*runtime.ClaimedSource,
 	return runtime.NewClaimedSource(config)
 }
 
-// Handle collects the SBOM or attestation target named by the claim and
-// returns the SDK result the host validates and commits. It never returns
-// facts together with a failure state, never lets a credential into a
-// result, and echoes the claim unchanged so the host's identity check
-// passes.
+// Handle is [Handler.HandleWithCursor] without the cursor update: the SDK
+// result alone, for callers that do not speak the host scope cursor.
 func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, error) {
-	started := h.now()
-	claim := request.Claim
-	if strings.TrimSpace(claim.CollectorKind) != runtime.CollectorKind {
-		return sdk.Result{}, fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, runtime.CollectorKind)
-	}
-	settings, err := ParseSettings(request.Config, h.getenv)
-	if err != nil {
-		// Parse errors name config keys only and never quote a configured
-		// value, so they are safe for the diagnostic log line.
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil
-	}
-	source, err := h.newSource(settings.Source)
-	if err != nil {
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil
-	}
-	snapshot, ok, err := source.NextClaimed(ctx, claim)
-	if err != nil {
-		return h.failureResult(claim, started, err), nil
-	}
-	if !ok {
-		// NextClaimed reports every miss as an error; this is the late
-		// safety net for a future false-without-error return.
-		h.logLine(map[string]any{
-			"event": "unknown_scope", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureUnknownScope,
-		})
-		return retryableResult(claim, started, failureStatus(FailureUnknownScope, defaultRetryAfterSeconds, elapsedMS(started, h.now()))), nil
-	}
-	result, err := runtime.ToSDKResult(claim, snapshot)
-	if err != nil {
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil
-	}
-	latency := elapsedMS(started, h.now())
-	h.logLine(map[string]any{
-		"event": "complete", "scope": claim.Scope.ID,
-		"generation": claim.GenerationID, "facts": len(result.Facts), "latency_ms": latency,
-		"freshness_hint": result.Generation.FreshnessHint,
-	})
-	result.Statuses = append(result.Statuses, sdk.Status{
-		Class:           sdk.StatusComplete,
-		FactCount:       len(result.Facts),
-		SourceLatencyMS: latency,
-	})
-	return result, nil
+	result, _, err := h.HandleWithCursor(ctx, request)
+	return result, err
 }
 
 func (h Handler) failureResult(claim sdk.Claim, started time.Time, err error) sdk.Result {

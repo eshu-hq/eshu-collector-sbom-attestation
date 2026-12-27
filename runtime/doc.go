@@ -17,4 +17,9 @@
 // ToSDKResult sets Generation.FreshnessHint to a content digest over the
 // emitted facts that excludes generation IDs, fencing tokens, and observed
 // times, so an unchanged document yields the same hint on every read.
+//
+// IndexProber is the optional provider capability behind the host scope
+// cursor: it reports whether a target changed (an OCI referrer index digest,
+// or a conditional document GET) without the parse and verify work. Document
+// carries the freshness digest and ETag of what a fetch read.
 package runtime

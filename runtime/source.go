@@ -29,6 +29,13 @@ type Document struct {
 	SourceRecordID string
 	MediaType      string
 	ObservedAt     time.Time
+	// IndexDigest is the provider's freshness digest for what produced Body
+	// (an OCI referrer listing, or the body itself); empty when the provider
+	// reports none. It feeds the host scope cursor only and never a fact.
+	IndexDigest string
+	// ETag is the upstream validator, already bounded for the cursor wire;
+	// empty when the upstream sent none or an unusable one.
+	ETag string
 }
 
 // ClaimedSource implements collector.ClaimedSource for hosted SBOM and
