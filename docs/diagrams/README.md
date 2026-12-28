@@ -11,7 +11,7 @@ flowchart LR
   A["Your SBOM or attestation URL"] --> B["This collector"] --> C["Eshu host process"] --> D["Eshu core"]
 ```
 
-In words: a configured document URL feeds feed this collector, the collector hands its result to the Eshu host process, and the host passes checked facts on to Eshu core. The collector never talks to Eshu's database directly. Everything it knows leaves through that one result.
+In words: a configured document URL feeds this collector, the collector hands its result to the Eshu host process, and the host passes checked facts on to Eshu core. The collector never talks to Eshu's database directly. Everything it knows leaves through that one result.
 
 ## Claim lifecycle
 
@@ -41,3 +41,17 @@ flowchart LR
 ```
 
 In words: the published image holds a single static binary and nothing else. Running it with `seed` copies that binary into the component folder as `collector` (mode 0755) and writes `manifest.yaml` beside it, stamping in the exact image reference when you pass one. After that, the Eshu host runs the seeded binary claim by claim, as shown in the lifecycle above.
+
+## Auth and permissions
+
+How credentials and local verification keys reach the collector without leaking into facts or logs.
+
+```mermaid
+flowchart LR
+  ENV["Env refs / workload tokens / key files"] --> C["This collector (read-only)"]
+  C -->|"GET / pull only"| SRC["Document URL or OCI registry"]
+  SRC -->|"SBOM / DSSE / Sigstore bytes"| C
+  C -->|"verified facts (no secrets)"| H["Eshu host (producer grants)"]
+```
+
+In words: optional registry tokens arrive via environment variables or AWS workload identity token files, and verification keys (`cosign_public_key_file`, `sigstore_trusted_root_file`) are read-only local files. The collector performs read-only HTTP `GET` or OCI pull calls only, verifies signatures locally, and returns facts with no secrets. The host accepts the 8 emitted fact kinds only with matching core producer grants (`grant.example.json`).

@@ -50,7 +50,7 @@ on any manifest image that is neither the placeholder nor a real
 digest pin.
 
 Coverage stands at 90.4% of statements (`COVERAGE_FLOOR`, ratcheted from
-the 68.9% epic baseline through 71.0%); the floor may only rise. Weekly,
+68.9% through 71.0%); the floor may only rise. Weekly,
 `govulncheck` and `gosec` (SARIF to the Security tab, advisory until its
 false-positive rate is measured) run on a schedule and file an issue on
 findings. Dependabot proposes weekly grouped `gomod` and
