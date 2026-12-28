@@ -34,7 +34,7 @@ const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000
 const manifestVersion = "0.3.0"
 
 // manifestCompatibleCore is the minimum Eshu core range required by this
-// collector. Release E emits top-level "cursor" (eshu-hq/eshu#13386), which
+// collector. Release E emits top-level "cursor", which
 // tagged cores prior to v0.1.1 reject fail-closed on decode.
 const manifestCompatibleCore = ">=0.1.1 <0.2.0"
 

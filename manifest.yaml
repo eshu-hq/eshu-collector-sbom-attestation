@@ -6,9 +6,9 @@ metadata:
   publisher: eshu-hq
   version: 0.3.0
 spec:
-  # Release E emits top-level "cursor" (eshu-hq/eshu#13386), which tagged
-  # cores prior to v0.1.1 reject fail-closed on decode. "dev" cores bypass
-  # semver gating and rely on the deploy pin carrying #13386.
+  # Release E emits top-level "cursor", which tagged cores prior to v0.1.1
+  # reject fail-closed on decode. "dev" cores bypass semver gating and rely
+  # on the deploy pin supporting the host scope cursor contract.
   compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   # Exactly one kind: the host admits one collector kind per satellite

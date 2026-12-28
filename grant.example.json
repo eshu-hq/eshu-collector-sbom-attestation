@@ -1,0 +1,90 @@
+[
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "sbom.document",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "sbom.component",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "sbom.dependency_relationship",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "sbom.external_reference",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "attestation.statement",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "attestation.slsa_provenance",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "attestation.signature_verification",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  },
+  {
+    "expires_at": "2027-10-01T00:00:00Z",
+    "kind": "sbom.warning",
+    "producer_id": "dev.eshu.collector.sbom-attestation",
+    "revoked": false,
+    "schema_versions": [
+      "1.1.0"
+    ],
+    "scope": "sbom_attestation",
+    "version": "0.3.0"
+  }
+]
