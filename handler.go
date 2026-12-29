@@ -5,20 +5,22 @@ package collector
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
-	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 // defaultRetryAfterSeconds bounds the host backoff when upstream gives no
@@ -67,11 +69,19 @@ type Handler struct {
 	Getenv func(string) string
 	// Now supplies the clock; nil selects time.Now.
 	Now func() time.Time
-	// Log receives one bounded JSON diagnostic line per claim; nil discards
-	// it. The binary points it at stderr, which the extension host's process
-	// runner does not surface (it keeps only a byte count), so the line
-	// helps a local run and a test, not an operator in production.
+	// Log receives canonical structured JSON diagnostic lines per claim when
+	// Logger is nil; nil discards logs. The binary supplies Logger directly
+	// from sdkotel.BootstrapCollector writing to stderr.
 	Log io.Writer
+	// Logger emits canonical trace-correlated JSON logs on stderr; nil falls
+	// back to a canonical logger writing to Log (or discards when both are nil).
+	Logger *slog.Logger
+	// Tracer creates bracketed collector spans parented to the request trace
+	// context; nil uses a no-op tracer.
+	Tracer trace.Tracer
+	// Meter records bounded eshu_dp_sbom_attestation_* metrics into the
+	// collector's ManualReader; nil uses a no-op meter.
+	Meter metric.Meter
 	// NewSource builds the claim-driven source; nil uses
 	// runtime.NewClaimedSource with the standalone HTTP provider. Tests stub
 	// it to inject a fake provider without HTTP.
@@ -112,19 +122,42 @@ func (h Handler) Handle(ctx context.Context, request sdk.Request) (sdk.Result, e
 	return result, err
 }
 
-func (h Handler) failureResult(claim sdk.Claim, started time.Time, err error) sdk.Result {
-	class, terminal, retryAfter := failureClass(err)
-	latency := elapsedMS(started, h.now())
-	h.logLine(map[string]any{
-		"event": "failure", "scope": claim.Scope.ID,
-		"generation": claim.GenerationID, "class": class,
-		"http_status": responseStatusCode(err), "latency_ms": latency,
-		"result": requestResult(err),
-	})
-	if terminal {
-		return terminalResult(claim, started, failureStatus(class, 0, latency))
+func (h Handler) resolvedLogger() *slog.Logger {
+	if h.Logger != nil {
+		return h.Logger
 	}
-	return retryableResult(claim, started, failureStatus(class, retryAfter, latency))
+	if h.Log == nil {
+		return nil
+	}
+	b, err := telemetrycontract.NewBootstrap(ServiceName)
+	if err != nil {
+		return nil
+	}
+	return telemetrycontract.NewLoggerWithWriter(b, "collector", "collector", h.Log)
+}
+
+func (h Handler) telemetry() *collectorTelemetry {
+	return newCollectorTelemetry(h.Tracer, h.Meter, h.resolvedLogger())
+}
+
+func (h Handler) failureResult(ctx context.Context, tel *collectorTelemetry, claim sdk.Claim, started time.Time, err error) (sdk.Result, string) {
+	class, terminal, retryAfter := failureClass(err)
+	now := h.now()
+	latency := elapsedMS(started, now)
+	duration := elapsedDuration(started, now)
+	h.logClaimEvent(ctx, tel.logger, slog.LevelWarn, "failure", "claim failed", claim,
+		telemetrycontract.FailureClassAttr(sanitizeFailureClass(class)),
+		slog.String("class", sanitizeFailureClass(class)),
+		slog.Int("http_status", responseStatusCode(err)),
+		slog.Int("latency_ms", latency),
+		slog.String("result", sanitizeFetchResult(requestResult(err))),
+	)
+	if terminal {
+		tel.recordClaim(ctx, string(sdk.ResultTerminal), class, duration)
+		return terminalResult(claim, started, failureStatus(class, 0, latency)), class
+	}
+	tel.recordClaim(ctx, string(sdk.ResultRetryable), class, duration)
+	return retryableResult(claim, started, failureStatus(class, retryAfter, latency)), class
 }
 
 // failureClass maps a NextClaimed error onto a bounded failure class. An
@@ -231,13 +264,33 @@ func elapsedMS(started, now time.Time) int {
 	return int(now.Sub(started).Milliseconds())
 }
 
-func (h Handler) logLine(fields map[string]any) {
-	if h.Log == nil {
+func elapsedDuration(started, now time.Time) time.Duration {
+	if now.Before(started) {
+		return 0
+	}
+	return now.Sub(started)
+}
+
+func (h Handler) logClaimEvent(
+	ctx context.Context,
+	logger *slog.Logger,
+	level slog.Level,
+	event string,
+	msg string,
+	claim sdk.Claim,
+	extra ...slog.Attr,
+) {
+	if logger == nil {
 		return
 	}
-	raw, err := json.Marshal(fields)
-	if err != nil {
-		return
-	}
-	_, _ = fmt.Fprintf(h.Log, "%s\n", raw)
+	attrs := make([]slog.Attr, 0, 6+len(extra))
+	attrs = append(attrs,
+		telemetrycontract.EventAttr(event),
+		slog.String("event", event),
+		telemetrycontract.PhaseAttr(telemetrycontract.PhaseEmission),
+		slog.String(telemetrycontract.LogKeyCollectorKind, runtime.CollectorKind),
+	)
+	attrs = append(attrs, telemetrycontract.ScopeAttrs(claim.Scope.ID, claim.GenerationID, claim.SourceSystem)...)
+	attrs = append(attrs, extra...)
+	logger.LogAttrs(ctx, level, msg, attrs...)
 }

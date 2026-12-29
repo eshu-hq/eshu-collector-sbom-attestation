@@ -8,7 +8,7 @@ That narrowness is the point. The collector can be wrong, slow, or downright bro
 
 ## What it's made of
 
-The code splits along the work itself. `cmd/collector` is the entry point and the seed command. The `document` package parses CycloneDX, SPDX, and in-toto documents into a shared model, the SDK `factschema/packageidentity` module works out package identities and package URLs, `ociref` discovers and fetches OCI referrers (registry auth, including ECR), `sigverify` unwraps DSSE envelopes and Sigstore bundles and checks their signatures with the Go standard library, and `runtime` fetches the document and builds the SDK result, with HTTP handling under `runtime/transport`. The collector gets no database, graph, queue, lease, workflow, or metrics handle. The host builds the final fact envelope (the wrapper Eshu stores), checks the result, and owns claims and commits.
+The code splits along the work itself. `cmd/collector` is the entry point, OTEL telemetry bootstrap, and the seed command. The `document` package parses CycloneDX, SPDX, and in-toto documents into a shared model, the SDK `factschema/packageidentity` module works out package identities and package URLs, `ociref` discovers and fetches OCI referrers (registry auth, including ECR), `sigverify` unwraps DSSE envelopes and Sigstore bundles and checks their signatures with the Go standard library, and `runtime` fetches the document and builds the SDK result, with HTTP handling under `runtime/transport`. The collector gets no database, graph, queue, lease, or workflow handle; in-process OTEL metrics are relayed to the host in `Result.Telemetry`, and optional OTLP trace export runs with a bounded non-fatal shutdown timeout (see the [telemetry reference](../reference/telemetry.md)). The host builds the final fact envelope (the wrapper Eshu stores), checks the result, and owns claims and commits.
 
 ## Tech stack
 
@@ -21,8 +21,10 @@ Exact versions from `go.mod`. Please don't substitute another SDK line.
 | Module | Version |
 | --- | --- |
 | Go | `1.26.12` |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |
 
 The component ID is `dev.eshu.collector.sbom-attestation`, version `0.3.0`, collector kind `sbom_attestation`. It declares support for Eshu core `>=0.1.1 <0.2.0` and speaks `collector-sdk/v1alpha1` over the process adapter, all recorded in [manifest.yaml](../../manifest.yaml). The `>=0.1.1` floor exists because Release E emits the additive top-level `"cursor"` object, which tagged cores before `v0.1.1` reject fail-closed on decode; `"dev"` cores bypass semver gating and rely on the deploy pin supporting the cursor contract. Check that range against your core version before enabling it. A mismatch makes the host refuse the component.

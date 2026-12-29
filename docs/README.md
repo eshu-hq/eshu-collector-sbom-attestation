@@ -9,6 +9,7 @@ Welcome in. This folder is everything that didn't fit on the front door, sorted 
 | [concepts/](concepts/README.md) | Plain explanations of what this collector is, why it exists, and where its edges are |
 | [reference/configuration.md](reference/configuration.md) | Every config key, credentials, and the size limits (see also [config.example.yaml](../config.example.yaml)) |
 | [reference/facts.md](reference/facts.md) | Every fact kind it can return, mirroring the manifest |
+| [reference/telemetry.md](reference/telemetry.md) | OTEL bootstrap, `eshu_dp_sbom_attestation_*` metrics, spans, canonical logs, and env vars |
 | [architecture/](architecture/README.md) | Where this sits inside Eshu, what it's made of, and the versions it pins |
 | [diagrams/](diagrams/README.md) | Every picture in one place, each with a plain-words version underneath |
 | [CONTRIBUTING.md](../CONTRIBUTING.md) | How to set up, check your work, and land a change |

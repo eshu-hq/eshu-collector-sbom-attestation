@@ -18,9 +18,9 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/command"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 )
 
 type e2eRig struct {

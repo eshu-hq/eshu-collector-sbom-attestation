@@ -10,7 +10,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
+
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/ociref"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 )

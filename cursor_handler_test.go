@@ -15,9 +15,9 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 )
 
 // goodSBOM and otherSBOM collect without warning facts; cyclonedx_image_subject

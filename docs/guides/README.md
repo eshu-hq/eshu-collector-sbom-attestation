@@ -23,7 +23,7 @@ The collector also writes bounded JSON diagnostic lines per claim to standard er
 
 The host keeps only the byte count and drops stderr text, so those lines really help only in a local run (`collector --sdk-stdio < request.json`) or in tests.
 
-This collector emits no metrics of its own. The manifest declares the prefix `eshu_dp_sbom_attestation_collector_`, but nothing is emitted under it. Use the claim result as your operator signal.
+The collector emits live bounded OpenTelemetry metrics under `eshu_dp_sbom_attestation_*` (relayed in `Result.Telemetry`), bracketed spans (`sbom_attestation.observe`, `sbom_attestation.probe`, `sbom_attestation.fetch`) parented to the host W3C trace context, and canonical trace-correlated JSON `slog` records on `stderr`. See the [telemetry reference](../reference/telemetry.md) for the exact metric names, histogram buckets, closed label allowlists, and environment variables.
 
 ## Troubleshoot a failing feed
 

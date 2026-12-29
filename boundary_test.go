@@ -34,6 +34,15 @@ func TestImportBoundaryRejectsCoreAndCrossCollectorImports(t *testing.T) {
 	if hasAllowedPrefix(coreModulePath, prefixes) {
 		t.Fatalf("allowlist admits the forbidden core module %q", coreModulePath)
 	}
+	for _, forbidden := range []string{
+		coreModulePath + "/internal/collector",
+		"github.com/eshu-hq/eshu-collector-github",
+		"github.com/eshu-hq/eshu-collector-vulnerability-intelligence",
+	} {
+		if hasAllowedPrefix(forbidden, prefixes) {
+			t.Fatalf("allowlist admits forbidden import %q", forbidden)
+		}
+	}
 	violations, err := importViolations(".", prefixes)
 	if err != nil {
 		t.Fatalf("importViolations() error = %v", err)
@@ -48,6 +57,10 @@ func allowedImportPrefixes(module string) []string {
 		module,
 		"github.com/eshu-hq/eshu-sdk/collector",
 		"github.com/eshu-hq/eshu-sdk/factschema",
+		"github.com/eshu-hq/eshu-sdk/otel",
+		"github.com/eshu-hq/eshu-sdk/runtimecontract",
+		"github.com/go-logr/logr",
+		"go.opentelemetry.io/otel",
 		"golang.org/x/mod",
 		"gopkg.in/yaml.v3",
 	}

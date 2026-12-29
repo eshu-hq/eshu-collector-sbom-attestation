@@ -6,11 +6,14 @@ package collector
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract"
+	"go.opentelemetry.io/otel/attribute"
 
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 )
 
@@ -34,83 +37,122 @@ import (
 func (h Handler) HandleWithCursor(ctx context.Context, request sdk.Request) (sdk.Result, *scopecursor.Update, error) {
 	started := h.now()
 	claim := request.Claim
+	tel := h.telemetry()
+	obsCtx, obsSpan := tel.startObserveSpan(ctx)
+
 	if strings.TrimSpace(claim.CollectorKind) != runtime.CollectorKind {
+		tel.recordClaim(obsCtx, "error", FailureForeignCollectorKind, elapsedDuration(started, h.now()))
+		tel.finishSpanError(obsSpan, "error", FailureForeignCollectorKind)
 		return sdk.Result{}, nil, fmt.Errorf("claim.collector_kind %q is not %q", claim.CollectorKind, runtime.CollectorKind)
 	}
 	state, found, config, invalid := scopecursor.ExtractFromConfig(request.Config)
 	if invalid != "" {
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionIgnoredInvalid, invalid)
+		tel.recordCursorDecision(obsCtx, scopecursor.DecisionIgnoredInvalid, invalid)
 	}
 	settings, err := ParseSettings(config, h.getenv)
 	if err != nil {
 		// Parse errors name config keys only and never quote a configured
-		// value, so they are safe for the diagnostic log line.
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
+		// value, so we emit only the closed failure class on stderr.
+		now := h.now()
+		latency := elapsedMS(started, now)
+		h.logClaimEvent(obsCtx, tel.logger, slog.LevelWarn, "config_failure", "invalid collector configuration", claim,
+			telemetrycontract.FailureClassAttr(FailureInvalidConfig),
+			slog.String("class", FailureInvalidConfig),
+			slog.Int("latency_ms", latency),
+		)
+		tel.recordClaim(obsCtx, string(sdk.ResultTerminal), FailureInvalidConfig, elapsedDuration(started, now))
+		tel.finishSpanError(obsSpan, string(sdk.ResultTerminal), FailureInvalidConfig)
+		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, latency)), nil, nil
 	}
-	run := h.newCursorRun(settings, claim, state, found && invalid == "", invalid)
+	run := h.newCursorRun(obsCtx, tel, settings, claim, state, found && invalid == "", invalid)
 	settings.Source.Provider = run.rec
 	source, err := h.newSource(settings.Source)
 	if err != nil {
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
+		now := h.now()
+		latency := elapsedMS(started, now)
+		h.logClaimEvent(obsCtx, tel.logger, slog.LevelWarn, "config_failure", "invalid collector source configuration", claim,
+			telemetrycontract.FailureClassAttr(FailureInvalidConfig),
+			slog.String("class", FailureInvalidConfig),
+			slog.Int("latency_ms", latency),
+		)
+		tel.recordClaim(obsCtx, string(sdk.ResultTerminal), FailureInvalidConfig, elapsedDuration(started, now))
+		tel.finishSpanError(obsSpan, string(sdk.ResultTerminal), FailureInvalidConfig)
+		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, latency)), nil, nil
 	}
-	probe, same := run.probe(ctx)
+	probe, same := run.probe(obsCtx)
 	if same {
-		latency := elapsedMS(started, h.now())
-		result, update := run.unchanged(claim, probe, h.now(), latency)
-		h.logLine(map[string]any{
-			"event": "unchanged", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "facts": 0, "latency_ms": latency,
-		})
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionUnchanged, "")
+		now := h.now()
+		latency := elapsedMS(started, now)
+		result, update := run.unchanged(claim, probe, now, latency)
+		h.logClaimEvent(obsCtx, tel.logger, slog.LevelInfo, "unchanged", "claim unchanged", claim,
+			slog.Int("facts", 0),
+			slog.Int("latency_ms", latency),
+		)
+		tel.recordCursorDecision(obsCtx, scopecursor.DecisionUnchanged, "")
+		obsSpan.SetAttributes(attribute.String("eshu.cursor.decision", string(scopecursor.DecisionUnchanged)))
+		tel.recordClaim(obsCtx, string(sdk.ResultUnchanged), "", elapsedDuration(started, now))
+		tel.finishSpanSuccess(obsSpan, string(sdk.ResultUnchanged), 0, 0)
 		return result, update, nil
 	}
-	snapshot, ok, err := source.NextClaimed(ctx, claim)
+	snapshot, ok, err := source.NextClaimed(obsCtx, claim)
 	if err != nil {
-		return h.failureResult(claim, started, err), nil, nil
+		result, class := h.failureResult(obsCtx, tel, claim, started, err)
+		tel.finishSpanError(obsSpan, string(result.State), class)
+		return result, nil, nil
 	}
 	if !ok {
 		// NextClaimed reports every miss as an error; this is the late
 		// safety net for a future false-without-error return.
-		h.logLine(map[string]any{
-			"event": "unknown_scope", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureUnknownScope,
-		})
-		return retryableResult(claim, started, failureStatus(FailureUnknownScope, defaultRetryAfterSeconds, elapsedMS(started, h.now()))), nil, nil
+		now := h.now()
+		latency := elapsedMS(started, now)
+		h.logClaimEvent(obsCtx, tel.logger, slog.LevelWarn, "unknown_scope", "claim scope is not configured", claim,
+			telemetrycontract.FailureClassAttr(FailureUnknownScope),
+			slog.String("class", FailureUnknownScope),
+			slog.Int("latency_ms", latency),
+		)
+		tel.recordClaim(obsCtx, string(sdk.ResultRetryable), FailureUnknownScope, elapsedDuration(started, now))
+		tel.finishSpanError(obsSpan, string(sdk.ResultRetryable), FailureUnknownScope)
+		return retryableResult(claim, started, failureStatus(FailureUnknownScope, defaultRetryAfterSeconds, latency)), nil, nil
 	}
 	result, err := runtime.ToSDKResult(claim, snapshot)
 	if err != nil {
-		h.logLine(map[string]any{
-			"event": "config_failure", "scope": claim.Scope.ID,
-			"generation": claim.GenerationID, "class": FailureInvalidConfig,
-		})
-		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, elapsedMS(started, h.now()))), nil, nil
+		now := h.now()
+		latency := elapsedMS(started, now)
+		h.logClaimEvent(obsCtx, tel.logger, slog.LevelWarn, "config_failure", "failed to convert snapshot to SDK result", claim,
+			telemetrycontract.FailureClassAttr(FailureInvalidConfig),
+			slog.String("class", FailureInvalidConfig),
+			slog.Int("latency_ms", latency),
+		)
+		tel.recordClaim(obsCtx, string(sdk.ResultTerminal), FailureInvalidConfig, elapsedDuration(started, now))
+		tel.finishSpanError(obsSpan, string(sdk.ResultTerminal), FailureInvalidConfig)
+		return terminalResult(claim, started, failureStatus(FailureInvalidConfig, 0, latency)), nil, nil
 	}
-	latency := elapsedMS(started, h.now())
-	h.logLine(map[string]any{
-		"event": "complete", "scope": claim.Scope.ID,
-		"generation": claim.GenerationID, "facts": len(result.Facts), "latency_ms": latency,
-		"freshness_hint": result.Generation.FreshnessHint,
-	})
+	warningCount := tel.recordFacts(obsCtx, result.Facts)
+	now := h.now()
+	latency := elapsedMS(started, now)
 	result.Statuses = append(result.Statuses, sdk.Status{
 		Class:           sdk.StatusComplete,
 		FactCount:       len(result.Facts),
+		WarningCount:    warningCount,
 		SourceLatencyMS: latency,
 	})
-	update := cursorUpdateFor(result, run.rec.obs, run.fingerprint, h.now())
+	h.logClaimEvent(obsCtx, tel.logger, slog.LevelInfo, "complete", "claim completed", claim,
+		slog.Int("facts", len(result.Facts)),
+		slog.Int("warnings", warningCount),
+		slog.Int("latency_ms", latency),
+		slog.String("freshness_hint", result.Generation.FreshnessHint),
+	)
+	update := cursorUpdateFor(result, run.rec.obs, run.fingerprint, now)
 	switch {
 	case update == nil:
 	case update.CursorValue == UnconfirmedCursorValue:
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionHeld, "unconfirmed_sentinel")
+		tel.recordCursorDecision(obsCtx, scopecursor.DecisionHeld, "unconfirmed_sentinel")
+		obsSpan.SetAttributes(attribute.String("eshu.cursor.decision", string(scopecursor.DecisionHeld)))
 	default:
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionAdvanced, "")
+		tel.recordCursorDecision(obsCtx, scopecursor.DecisionAdvanced, "")
+		obsSpan.SetAttributes(attribute.String("eshu.cursor.decision", string(scopecursor.DecisionAdvanced)))
 	}
+	tel.recordClaim(obsCtx, string(sdk.ResultComplete), "", elapsedDuration(started, now))
+	tel.finishSpanSuccess(obsSpan, string(sdk.ResultComplete), len(result.Facts), warningCount)
 	return result, update, nil
 }
