@@ -5,10 +5,13 @@
 // entrypoint surface: the process adapter the Eshu component-extension host
 // runs. The host writes one bounded collector-sdk/v1alpha1 request to stdin
 // and reads one result from stdout. The collector gets no Postgres, graph,
-// queue, lease, workflow, or telemetry handle, and it never imports
+// queue, lease, or workflow handle, and it never imports
 // github.com/eshu-hq/eshu/go/internal/... (boundary_test.go enforces this).
-// The host builds the core fact envelope, validates the result, and owns
-// claims and commits.
+// In-process OTEL metrics (eshu_dp_sbom_attestation_*) are relayed in
+// Result.Telemetry, spans (sbom_attestation.observe, sbom_attestation.probe,
+// sbom_attestation.fetch) parent to the host W3C trace context, and canonical
+// trace-correlated JSON logs write to stderr. The host builds the core fact
+// envelope, validates the result, and owns claims and commits.
 //
 // Claim flow: Handler parses the request config into a runtime.SourceConfig,
 // serves the named scope through runtime.ClaimedSource, and converts the

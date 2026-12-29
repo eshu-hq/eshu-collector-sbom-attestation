@@ -13,9 +13,9 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )

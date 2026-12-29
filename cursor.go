@@ -11,9 +11,12 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )
@@ -52,6 +55,8 @@ type indexRecorder struct {
 	preloaded *runtime.Document
 	replayErr error
 	obs       observation
+	tel       *collectorTelemetry
+	now       func() time.Time
 }
 
 func (r *indexRecorder) FetchDocument(ctx context.Context, target runtime.TargetConfig) (runtime.Document, error) {
@@ -62,11 +67,39 @@ func (r *indexRecorder) FetchDocument(ctx context.Context, target runtime.Target
 	if r.preloaded != nil {
 		doc = *r.preloaded
 	} else {
-		fetched, err := r.inner.FetchDocument(ctx, target)
-		if err != nil {
-			return runtime.Document{}, err
+		started := r.clockNow()
+		if r.tel != nil {
+			fetchCtx, s := r.tel.startFetchSpan(ctx, "fetch", target)
+			fetched, err := r.inner.FetchDocument(fetchCtx, target)
+			dur := elapsedDuration(started, r.clockNow())
+			if err != nil {
+				class, _, _ := failureClass(err)
+				boundedClass := sanitizeFailureClass(class)
+				resLabel := sanitizeFetchResult(requestResult(err))
+				r.tel.recordFetch(fetchCtx, "fetch", target, resLabel, dur, -1)
+				s.SetAttributes(
+					attribute.String("eshu.fetch.result", resLabel),
+					attribute.String("eshu.failure_class", boundedClass),
+				)
+				s.SetStatus(codes.Error, boundedClass)
+				s.End()
+				return runtime.Document{}, err
+			}
+			r.tel.recordFetch(fetchCtx, "fetch", target, "success", dur, len(fetched.Body))
+			s.SetAttributes(
+				attribute.String("eshu.fetch.result", "success"),
+				attribute.Int("eshu.document.bytes", len(fetched.Body)),
+			)
+			s.SetStatus(codes.Ok, "")
+			s.End()
+			doc = fetched
+		} else {
+			fetched, err := r.inner.FetchDocument(ctx, target)
+			if err != nil {
+				return runtime.Document{}, err
+			}
+			doc = fetched
 		}
-		doc = fetched
 	}
 	digest := strings.TrimSpace(doc.IndexDigest)
 	if digest == "" && len(doc.Body) > 0 {
@@ -76,6 +109,13 @@ func (r *indexRecorder) FetchDocument(ctx context.Context, target runtime.Target
 	}
 	r.obs = observation{digest: digest, etag: usableETag(doc.ETag)}
 	return doc, nil
+}
+
+func (r *indexRecorder) clockNow() time.Time {
+	if r.now != nil {
+		return r.now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // unconfirmedCursor returns the non-hold sentinel cursor update that clears
@@ -128,22 +168,27 @@ func cursorUpdateFor(result sdk.Result, obs observation, fingerprint string, now
 
 // degraded reports a committed result whose baseline cannot be trusted: any
 // warning, failure, or partial status row; any failed signature verification
-// fact; or any sbom.warning fact outside the closed set of deterministic
-// parser observations on a valid parsed SBOM.
+// fact; any sbom.warning fact outside the closed set of deterministic parser
+// observations on a valid parsed SBOM; or any status WarningCount that exceeds
+// the routine deterministic parser warnings accounted for in result.Facts.
 func degraded(result sdk.Result) bool {
+	routineWarnings := 0
+	for _, fact := range result.Facts {
+		if fact.Kind == document.SBOMWarningFactKind {
+			if !isRoutineParserWarning(fact) {
+				return true
+			}
+			routineWarnings++
+		}
+		if fact.Kind == document.AttestationSignatureVerificationFactKind && isFailedVerificationFact(fact) {
+			return true
+		}
+	}
 	for _, status := range result.Statuses {
 		if status.Class == sdk.StatusWarning ||
 			status.Class == sdk.StatusFailure ||
 			status.Partial ||
-			status.WarningCount > 0 {
-			return true
-		}
-	}
-	for _, fact := range result.Facts {
-		if fact.Kind == document.SBOMWarningFactKind && !isRoutineParserWarning(fact) {
-			return true
-		}
-		if fact.Kind == document.AttestationSignatureVerificationFactKind && isFailedVerificationFact(fact) {
+			status.WarningCount > routineWarnings {
 			return true
 		}
 	}
@@ -196,17 +241,33 @@ type cursorRun struct {
 	target      runtime.TargetConfig
 	base        runtime.DocumentProvider
 	rec         *indexRecorder
+	tel         *collectorTelemetry
+	now         func() time.Time
 }
 
 // newCursorRun decides whether the stored cursor may short-circuit this
 // claim. trusted needs a non-sentinel cursor, matching guards, and a backstop
 // not yet due.
-func (h Handler) newCursorRun(settings Settings, claim sdk.Claim, state scopecursor.State, found bool, invalid string) *cursorRun {
+func (h Handler) newCursorRun(
+	ctx context.Context,
+	tel *collectorTelemetry,
+	settings Settings,
+	claim sdk.Claim,
+	state scopecursor.State,
+	found bool,
+	invalid string,
+) *cursorRun {
 	base := h.Provider
 	if base == nil {
 		base = HTTPProvider{Now: h.Now, Getenv: h.getenv}
 	}
-	run := &cursorRun{state: state, base: base, rec: &indexRecorder{inner: base}}
+	run := &cursorRun{
+		state: state,
+		base:  base,
+		rec:   &indexRecorder{inner: base, tel: tel, now: h.now},
+		tel:   tel,
+		now:   h.now,
+	}
 	target, ok := settings.target(claim.Scope.ID)
 	if !ok || !claimGuardable(settings, claim) {
 		return run
@@ -218,15 +279,15 @@ func (h Handler) newCursorRun(settings Settings, claim sdk.Claim, state scopecur
 	case invalid != "":
 		// Already logged as ignored_invalid by HandleWithCursor.
 	case !found:
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionMiss, "")
+		tel.recordCursorDecision(ctx, scopecursor.DecisionMiss, "")
 	case strings.TrimSpace(state.CursorValue) == UnconfirmedCursorValue:
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionMiss, "unconfirmed_cursor")
+		tel.recordCursorDecision(ctx, scopecursor.DecisionMiss, "unconfirmed_cursor")
 	case !scopecursor.GuardMatch(state, run.fingerprint, DigestVersion):
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionMiss, "guard_mismatch")
+		tel.recordCursorDecision(ctx, scopecursor.DecisionMiss, "guard_mismatch")
 	case scopecursor.BackstopDue(state, now, BackstopAge):
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionBackstopForced, "")
+		tel.recordCursorDecision(ctx, scopecursor.DecisionBackstopForced, "")
 	case strings.TrimSpace(state.CursorValue) == "":
-		scopecursor.LogDecision(h.Log, scopecursor.DecisionMiss, "no_cursor_value")
+		tel.recordCursorDecision(ctx, scopecursor.DecisionMiss, "no_cursor_value")
 	default:
 		run.trusted = true
 	}
@@ -277,16 +338,58 @@ func (r *cursorRun) probe(ctx context.Context) (runtime.IndexProbe, bool) {
 	if r.target.SourceType == runtime.SourceTypeConfigured {
 		ifNoneMatch = r.state.ETag
 	}
-	probe, err := prober.ProbeIndex(ctx, r.target, ifNoneMatch)
+	started := r.clockNow()
+	probeCtx := ctx
+	var probeSpan trace.Span
+	if r.tel != nil {
+		probeCtx, probeSpan = r.tel.startFetchSpan(ctx, "probe", r.target)
+	}
+	probe, err := prober.ProbeIndex(probeCtx, r.target, ifNoneMatch)
+	dur := elapsedDuration(started, r.clockNow())
 	if err != nil {
+		if r.tel != nil {
+			class, _, _ := failureClass(err)
+			boundedClass := sanitizeFailureClass(class)
+			resLabel := sanitizeFetchResult(requestResult(err))
+			r.tel.recordFetch(probeCtx, "probe", r.target, resLabel, dur, -1)
+			probeSpan.SetAttributes(
+				attribute.String("eshu.fetch.result", resLabel),
+				attribute.String("eshu.failure_class", boundedClass),
+			)
+			probeSpan.SetStatus(codes.Error, boundedClass)
+			probeSpan.End()
+		}
 		r.rec.replayErr = err
 		return runtime.IndexProbe{}, false
+	}
+	if r.tel != nil {
+		resLabel := "success"
+		bodyBytes := -1
+		if probe.NotModified {
+			resLabel = "not_modified"
+		} else if probe.Document != nil {
+			bodyBytes = len(probe.Document.Body)
+		}
+		r.tel.recordFetch(probeCtx, "probe", r.target, resLabel, dur, bodyBytes)
+		probeSpan.SetAttributes(attribute.String("eshu.fetch.result", resLabel))
+		if bodyBytes >= 0 {
+			probeSpan.SetAttributes(attribute.Int("eshu.document.bytes", bodyBytes))
+		}
+		probeSpan.SetStatus(codes.Ok, "")
+		probeSpan.End()
 	}
 	if (probe.NotModified && ifNoneMatch != "") || (probe.Digest != "" && probe.Digest == r.state.CursorValue) {
 		return probe, true
 	}
 	r.rec.preloaded = probe.Document
 	return probe, false
+}
+
+func (r *cursorRun) clockNow() time.Time {
+	if r.now != nil {
+		return r.now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // unchanged builds the result and the preserved cursor for a claim whose

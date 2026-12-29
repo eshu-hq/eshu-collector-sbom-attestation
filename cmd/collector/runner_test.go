@@ -15,9 +15,9 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/command"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
-	"github.com/eshu-hq/eshu-collector-sbom-attestation/internal/scopecursor"
 )
 
 var runnerObservedAt = time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC)

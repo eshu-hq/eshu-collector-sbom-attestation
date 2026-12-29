@@ -8,8 +8,13 @@
 // directory so an init container can install the component without a shell.
 //
 // runner.go replaces the SDK command.Run so the result can carry the
-// additive top-level "cursor" object the host scope cursor needs. It keeps
-// command.Run's bounds, strict request decoding, deadline handling, staged
-// size check, and error text; TestRunnerMatchesCommandRunByteForByte holds
-// it to the SDK runner byte for byte when no cursor is emitted.
+// additive top-level "cursor" object (github.com/eshu-hq/eshu-sdk/collector/scopecursor)
+// and attach in-process OTEL Result.Telemetry bootstrapped via
+// github.com/eshu-hq/eshu-sdk/otel.BootstrapCollector. MaxResultBytes is
+// enforced after attaching Result.Telemetry (dropping telemetry with a
+// bounded canonical WARN on stderr so facts survive when telemetry alone
+// exceeds budget), and both CollectTelemetry and Shutdown run under
+// context.WithoutCancel(ctx). With nil telemetry hooks and nil cursor,
+// TestRunnerMatchesCommandRunByteForByte holds it to command.Run byte for
+// byte.
 package main

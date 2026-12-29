@@ -151,8 +151,8 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 0 {
 		t.Fatalf("manifest declares reducer phases %v; omit consumerContracts (see the comment above)", phases)
 	}
-	if strings.TrimSpace(manifest.Spec.Telemetry.MetricsPrefix) == "" {
-		t.Fatal("manifest missing telemetry metrics prefix")
+	if manifest.Spec.Telemetry.MetricsPrefix != TelemetryMetricsPrefix {
+		t.Fatalf("manifest telemetry metrics prefix = %q, want %q", manifest.Spec.Telemetry.MetricsPrefix, TelemetryMetricsPrefix)
 	}
 }
 

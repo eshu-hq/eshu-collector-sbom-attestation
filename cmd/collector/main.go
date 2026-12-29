@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,12 +13,16 @@ import (
 
 	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 	"github.com/eshu-hq/eshu-sdk/collector/seed"
 )
 
 func main() {
-	if err := run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr, os.Getenv); err != nil {
-		fmt.Fprintf(os.Stderr, "collector: %v\n", err)
+	args := os.Args[1:]
+	if err := run(context.Background(), args, os.Stdin, os.Stdout, os.Stderr, os.Getenv); err != nil {
+		if len(args) > 0 && args[0] == "seed" {
+			fmt.Fprintf(os.Stderr, "collector: %v\n", err)
+		}
 		os.Exit(1)
 	}
 }
@@ -50,21 +55,59 @@ func runClaim(
 	stderr io.Writer,
 	getenv func(string) string,
 ) error {
+	return runClaimWithOptions(ctx, args, stdin, stdout, stderr, getenv, telemetryOptions{})
+}
+
+func runClaimWithOptions(
+	ctx context.Context,
+	args []string,
+	stdin io.Reader,
+	stdout io.Writer,
+	stderr io.Writer,
+	getenv func(string) string,
+	telOpts telemetryOptions,
+) error {
+	silenceOTELGlobals()
 	flags := flag.NewFlagSet("collector", flag.ContinueOnError)
-	flags.SetOutput(stderr)
+	flags.SetOutput(io.Discard)
 	// --sdk-stdio is the documented process-adapter argument. Serving one
 	// claim from stdin is the only claim mode, so the flag only has to parse.
 	flags.Bool("sdk-stdio", true, "read one collector SDK host request from stdin")
 	if err := flags.Parse(args); err != nil {
-		return err
+		parseErr := errors.New("collector invalid flags")
+		logRunnerError(ctx, stderr, parseErr)
+		return parseErr
 	}
 	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+		argErr := errors.New("collector unexpected argument")
+		logRunnerError(ctx, stderr, argErr)
+		return argErr
 	}
-	handler := collector.Handler{Getenv: getenv, Log: stderr}
-	return serveClaim(ctx, stdin, stdout, handler.HandleWithCursor, runnerOptions{
+	err := serveClaim(ctx, stdin, stdout, nil, runnerOptions{
 		SupportedProtocols: []string{sdk.ProtocolVersionV1Alpha1},
 		MaxRequestBytes:    1 << 20,
 		MaxResultBytes:     32 << 20,
+		Telemetry: &claimTelemetryHooks{
+			bootstrap: func(bctx context.Context, req sdk.Request) (context.Context, claimTelemetryRuntime) {
+				return bootstrapClaimTelemetry(bctx, req, stderr, getenv, telOpts)
+			},
+			handle: func(hctx context.Context, req sdk.Request, rt claimTelemetryRuntime) (sdk.Result, *scopecursor.Update, error) {
+				handler := collector.Handler{
+					Getenv: getenv,
+					Log:    stderr,
+				}
+				if rt != nil {
+					handler.Logger = rt.Logger()
+					handler.Tracer = rt.Tracer("")
+					handler.Meter = rt.Meter("")
+				}
+				return handler.HandleWithCursor(hctx, req)
+			},
+		},
 	})
+	if err != nil {
+		logRunnerError(ctx, stderr, err)
+		return err
+	}
+	return nil
 }
