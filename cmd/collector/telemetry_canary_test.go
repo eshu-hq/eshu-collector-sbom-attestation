@@ -10,10 +10,13 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	collector "github.com/eshu-hq/eshu-collector-sbom-attestation"
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
@@ -251,4 +254,84 @@ func TestRunnerErrorReasonCoversAllCodes(t *testing.T) {
 		t.Fatal("collectTelemetrySafe(nil) must return nil")
 	}
 	shutdownTelemetrySafe(context.Background(), nil)
+}
+
+func TestSubprocessBinaryStderrRemainsCanonicalJSONOnRefusedOTLP(t *testing.T) {
+	t.Parallel()
+
+	rig := newE2ERig(t)
+	reqBytes := rig.request(t, nil)
+
+	binary := filepath.Join(t.TempDir(), "collector")
+	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", binary, ".")
+	if out, err := buildCmd.CombinedOutput(); err != nil {
+		t.Fatalf("go build ./cmd/collector error = %v\n%s", err, out)
+	}
+
+	env := make([]string, 0, len(os.Environ())+3)
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "OTEL_") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	env = append(env,
+		"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:1",
+		"OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf",
+		"OTEL_EXPORTER_OTLP_INSECURE=true",
+	)
+
+	cmd := exec.CommandContext(t.Context(), binary, "--sdk-stdio")
+	cmd.Stdin = bytes.NewReader(reqBytes)
+	cmd.Env = env
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("collector --sdk-stdio error = %v\nstderr:\n%s\nstdout:\n%s", err, stderr.String(), stdout.String())
+	}
+
+	for _, forbidden := range []string{"127.0.0.1:1", "traces export"} {
+		if strings.Contains(stderr.String(), forbidden) || strings.Contains(stdout.String(), forbidden) {
+			t.Fatalf("forbidden OTEL text %q leaked:\nstderr:\n%s\nstdout:\n%s", forbidden, stderr.String(), stdout.String())
+		}
+	}
+
+	var nonEmptyLines int
+	for i, line := range strings.Split(stderr.String(), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		nonEmptyLines++
+		var rec map[string]any
+		if err := json.Unmarshal([]byte(trimmed), &rec); err != nil {
+			t.Fatalf("stderr line %d is not valid canonical JSON: %v\nline: %q\nfull stderr:\n%s", i, err, line, stderr.String())
+		}
+		if rec["service_name"] != collector.ServiceName {
+			t.Fatalf("stderr line %d missing canonical service_name=%q: %v", i, collector.ServiceName, rec)
+		}
+		if _, ok := rec["severity_text"].(string); !ok {
+			t.Fatalf("stderr line %d missing canonical severity_text: %v", i, rec)
+		}
+	}
+	if nonEmptyLines == 0 {
+		t.Fatalf("expected at least one canonical JSON log line on stderr, got empty stderr")
+	}
+
+	if strings.Count(stdout.String(), "\n") != 1 || !strings.HasSuffix(stdout.String(), "\n") {
+		t.Fatalf("stdout must be a single newline-terminated JSON document, got:\n%s", stdout.String())
+	}
+	dec := json.NewDecoder(bytes.NewReader(stdout.Bytes()))
+	var res sdk.Result
+	if err := dec.Decode(&res); err != nil {
+		t.Fatalf("stdout invalid JSON: %v\nstdout:\n%s", err, stdout.String())
+	}
+	var trailing any
+	if err := dec.Decode(&trailing); !errors.Is(err, io.EOF) {
+		t.Fatalf("stdout contains trailing data after first JSON document: err=%v trailing=%v", err, trailing)
+	}
+	if res.State != sdk.ResultComplete || len(res.Facts) == 0 || res.Telemetry == nil {
+		t.Fatalf("expected complete result with facts and telemetry, got state=%q facts=%d tel=%v", res.State, len(res.Facts), res.Telemetry)
+	}
 }
