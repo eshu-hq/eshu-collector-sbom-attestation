@@ -26,7 +26,7 @@ actionlint lane.
 ## CI lanes
 
 `.github/workflows/ci.yml` is a thin caller over the shared lane bodies in
-`eshu-hq/.github` (`go-collector-ci` v2, pinned by SHA): it runs a `changes`
+`eshu-hq/.github` (`go-collector-ci` v3, pinned by SHA): it runs a `changes`
 job first, so a PR only pays for lanes its paths can affect. Go sources run
 `lint`, `test`, `race`, `image`, `boundary`, `govulncheck`, and `gosec`;
 fixtures and embedded config (`testdata/**`, `**/*.json`, `manifest.yaml`)
