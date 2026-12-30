@@ -65,8 +65,9 @@ func attestationSLSAProvenanceEnvelopes(
 // slsaProvenanceDetails carries every field decodeSLSAProvenanceDetails
 // extracts from a SLSA provenance predicate at its version's field path.
 // BuilderID stays empty (not a pointer) so the caller's existing
-// builderID != "" gating is unchanged; Materials/ConfigSource are the typed
-// #5456 additions and are left nil/zero when the predicate reports none.
+// builderID != "" gating is unchanged; Materials/ConfigSource carry the
+// decoded material and config-source evidence and are left nil/zero when
+// the predicate reports none.
 type slsaProvenanceDetails struct {
 	builderID    string
 	materials    []sbomv1.SLSAMaterial
@@ -77,7 +78,7 @@ type slsaProvenanceDetails struct {
 // material/resolved-dependency entry and a configSource: a URI plus a
 // digest-algorithm map, with configSource adding an entryPoint. It decodes
 // materials, resolvedDependencies, and configSource across every predicate
-// version (#5456); entryPoint simply stays empty for a materials entry,
+// version; entryPoint simply stays empty for a materials entry,
 // which never carries that key.
 type slsaResourceDescriptor struct {
 	URI        string            `json:"uri"`

@@ -177,10 +177,10 @@ func TestClaimedSourceEmitsWarningForUndecodableSLSAPredicateShape(t *testing.T)
 }
 
 // TestClaimedSourceEmitsSLSAProvenanceV1WithMaterialsAndConfigSource is the
-// #5456 regression: a v1 predicate's buildDefinition.externalParameters.configSource
+// regression test: a v1 predicate's buildDefinition.externalParameters.configSource
 // and buildDefinition.resolvedDependencies[] must be retained on the emitted
 // attestation.slsa_provenance fact as config_source/materials, not dropped
-// like decodeSLSAProvenanceBuilderID (pre-#5456) did.
+// like the earlier builder-only decoder did.
 func TestClaimedSourceEmitsSLSAProvenanceV1WithMaterialsAndConfigSource(t *testing.T) {
 	t.Parallel()
 
