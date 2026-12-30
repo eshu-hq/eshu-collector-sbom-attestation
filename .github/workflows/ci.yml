@@ -1,7 +1,7 @@
 # CI gates for eshu-collector-sbom-attestation.
 #
 # Thin caller over the shared lane bodies in
-# eshu-hq/.github/.github/workflows/go-collector-ci.yml (v2, pinned below):
+# eshu-hq/.github/.github/workflows/go-collector-ci.yml (v3, pinned below):
 # this file holds the paths-filter `changes` job, the `go-ci` call with
 # this repo's run-gate wiring, and the two caller-side jobs the reusable
 # cannot own (weekly findings issue, SARIF upload). Lane bodies
@@ -15,7 +15,7 @@
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
 #   actions/download-artifact v7         37930b1c2abaa49bbe596cd826c3c89aef350131
 #   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
-#   eshu-hq/.github v2                   4d01ab90baf5dd77c21cc1ee6bdf701332613449
+#   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
 #   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
 #   gosec v2.30.0 (this repo's measured 1-triage baseline, see #13),
@@ -140,7 +140,7 @@ jobs:
     # No timeout-minutes here: a reusable-call job accepts only name/uses/
     # with/secrets/needs/if/permissions, so the run ceiling lives in the
     # upstream inner-lane timeouts.
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449 # v2
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
     with:
       module: sbom-attestation
       go-version-file: go.mod
