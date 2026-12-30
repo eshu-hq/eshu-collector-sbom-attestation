@@ -18,8 +18,8 @@ Do not open a public GitHub issue for security problems.
 
 ## Security Expectations for `eshu-collector-sbom-attestation`
 
-- Credentials are accepted only via stdin `Request.Config` and never passed
-  on argv or logged.
+- Credentials are referenced by `*_env` names in stdin `Request.Config`,
+  never passed inline or on argv, and never logged.
 - Attestation and SBOM parsing is bounded: oversized, malformed, or
   undecodable predicates and documents are rejected or reported as warnings,
   never silently accepted as empty-but-present facts.
