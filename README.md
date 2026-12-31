@@ -38,6 +38,9 @@ Requires Go at the version pinned in `go.mod` and `golangci-lint` v2.13.0 for `m
 # Build the binary and run the full CI contract (lint, test, race, coverage floor)
 make ci
 
+# Verify the committed producer fixture and digest pin against loopback collection
+go test -v -count=1 -run TestProducerFixtureConformance ./...
+
 # Build the collector binary locally
 go build -o ./bin/collector ./cmd/collector
 
