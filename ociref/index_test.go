@@ -36,7 +36,7 @@ func TestIndexIgnoresReferrerOrderAndNeverReadsContent(t *testing.T) {
 	}
 }
 
-// TestIndexChangesWhenAnyReferrerIsAttached pins the arbiter rule: the
+// TestIndexChangesWhenAnyReferrerIsAttached pins the freshness rule: the
 // subject digest alone is not a freshness signal, because SBOMs and
 // attestations are attached to an unchanged image later.
 func TestIndexChangesWhenAnyReferrerIsAttached(t *testing.T) {

@@ -1,0 +1,16 @@
+{
+  "schema_version": "eshu.collector.producer_fixture_pin.v1",
+  "fixture_path": "testdata/contract-fixture.json",
+  "sha256": "37a31e52ab8d710a9b9de445761775c595e22049b98ded9e8c3cbdf0a4c37626",
+  "fact_count": 34,
+  "fact_kinds": [
+    "attestation.signature_verification",
+    "attestation.slsa_provenance",
+    "attestation.statement",
+    "sbom.component",
+    "sbom.dependency_relationship",
+    "sbom.document",
+    "sbom.external_reference",
+    "sbom.warning"
+  ]
+}

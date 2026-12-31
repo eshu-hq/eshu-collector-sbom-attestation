@@ -1,36 +1,58 @@
 # eshu-collector-sbom-attestation
 
-Eshu keeps track of what your software is made of, and this little helper reads the paperwork. You point it at one SBOM or attestation document, it fetches and parses that document, and it hands Eshu a tidy, checked summary of what's inside. It only ever reads. Creating or signing documents isn't its job.
+A standalone, read-only Eshu collector satellite (`dev.eshu.collector.sbom-attestation`, collector kind `sbom_attestation`) that fetches and parses SBOM and in-toto attestation documents into reported-confidence facts for Eshu. It never generates, modifies, or signs documents, and it has no direct access to Eshu databases.
 
-Inside Eshu's end-to-end context graph, this collector supplies the supply-chain evidence that lets Eshu link SBOM packages and SLSA/in-toto attestations to container images, source repositories, and CVEs (see [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md) in the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)).
+Inside Eshu's context graph, this collector supplies the supply-chain evidence that links SBOM packages and SLSA/in-toto attestations to container images, source repositories, and CVEs (see [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md) in the [central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md)).
 
-What you get:
+## Capabilities
 
-- CycloneDX and SPDX SBOMs turned into parts, dependency links, and outside references
-- in-toto attestations, including SLSA build history, with DSSE and Sigstore signatures checked against your trust policy
-- Warnings as facts, so one messy corner of a document doesn't sink the whole read
-- Every fact labelled with where it came from, at confidence `reported`
-- No database access at all. Eshu's host checks and stores everything
+- Parses CycloneDX and SPDX SBOM documents into document, component, dependency relationship, and external reference facts.
+- Parses in-toto attestation statements and SLSA provenance predicates, verifying DSSE envelopes and Sigstore bundles against a configured Cosign public key or Sigstore trusted root.
+- Emits non-fatal parsing and verification issues as `sbom.warning` facts so partial issues do not discard valid evidence.
+- Stamps every emitted fact with provenance metadata and confidence `reported`.
+- Runs strictly read-only with no database, queue, or graph handles; the Eshu host validates and commits all results.
 
 ```mermaid
 flowchart LR
-  A["Your SBOM or attestation URL"] --> B["This collector"] --> C["Eshu host"] --> D["Eshu core"]
+  A["SBOM or attestation URL / OCI referrer"] --> B["eshu-collector-sbom-attestation"] --> C["Eshu host"] --> D["Eshu core"]
 ```
 
-Reach for it when the documents already exist, at known web addresses or attached to container images in an OCI registry, and you want Eshu to read them on its own schedule. It can check attestation signatures against a Cosign key or a Sigstore trusted root. Skip it if you need to build an SBOM from scratch or sign something.
+Use this collector when SBOMs or attestations already exist at HTTPS endpoints or as OCI referrers attached to container images and you want Eshu to ingest them on its collection schedule.
 
 ## How Eshu runs it
 
-The host starts the program for one claim at a time.
-It sends one bounded `collector-sdk/v1alpha1` request on stdin and reads one result from stdout.
-The collector fetches just the one document the claim names.
-Then the host validates the result and commits it, and the collector exits having stored nothing itself.
+The Eshu host invokes the binary per claim using `--sdk-stdio`:
 
-In other words, there's no long-running service to babysit here.
-You enable it, Eshu calls it claim by claim, and each call either
-comes back with checked facts or with a plain explanation of why not.
-If that loop is new to you, the concepts page in the table below
-walks through one claim from start to finish.
+- Reads one bounded `collector-sdk/v1alpha1` JSON request (max 1 MiB) from `stdin`.
+- Fetches and parses the single document named by the claim target.
+- Writes one single-line JSON `collector.Result` (max 32 MiB, with optional top-level `"cursor"` and `Result.Telemetry`) to `stdout` and canonical JSON diagnostic logs to `stderr`.
+- Exits immediately after the claim completes; there is no daemon or persistent local state.
+
+For container deployments, `collector seed --dest <dir>` installs the static binary and embedded `manifest.yaml` into `<dir>`, stamping the deployed image digest from `--image-ref` or `COLLECTOR_IMAGE_REF`.
+
+## Local quickstart
+
+Requires Go at the version pinned in `go.mod` and `golangci-lint` v2.13.0 for `make ci`:
+
+```sh
+# Build the binary and run the full CI contract (lint, test, race, coverage floor)
+make ci
+
+# Verify the committed producer fixture and digest pin against loopback collection
+go test -v -count=1 -run TestProducerFixtureConformance ./...
+
+# Build the collector binary locally
+go build -o ./bin/collector ./cmd/collector
+
+# Serve one collector-sdk/v1alpha1 claim request over stdin/stdout
+./bin/collector --sdk-stdio < request.json
+
+# Seed the binary and manifest into a local component directory
+COLLECTOR_IMAGE_REF="ghcr.io/eshu-hq/eshu-collector-sbom-attestation@sha256:<64-hex-digest>" \
+  ./bin/collector seed --dest /tmp/component
+```
+
+See [config.example.yaml](config.example.yaml) for the activation target configuration shape passed inside the claim request `config` object.
 
 ## Required permissions and least-privilege scopes
 
@@ -41,42 +63,49 @@ This collector is strictly read-only. It never pushes images, writes documents, 
 | `configured_source` (HTTPS URL) | Read-only HTTP `GET` on the single configured `document_url` | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
 | `oci_referrer` (`provider: oci`) | Pull-only repository scope (`repository:<repository>:pull`) for `GET /v2/<repository>/referrers/<digest>`, `/manifests/...`, and `/blobs/...` | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
 | `oci_referrer` (`provider: ghcr`) | Read-only package pull (`read:packages`) for private images; none for public images | Anonymous, `bearer_token_env`, or `username_env` + `password_env` |
-| `oci_referrer` (`provider: ecr`) | IAM `ecr:GetAuthorizationToken` (`Resource: "*"`) plus repository-scoped pull permissions (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, and `ecr:BatchCheckLayerAvailability` if required by policy) | `aws_access_key_id_env` + `aws_secret_access_key_env` (+ optional `aws_session_token_env`), worker `AWS_*` env vars, IRSA (`sts:AssumeRoleWithWebIdentity`), or ECS/EKS Pod Identity container credentials; do not set registry credentials |
+| `oci_referrer` (`provider: ecr`) | IAM `ecr:GetAuthorizationToken` (`Resource: "*"`) plus repository-scoped pull permissions (`ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer`, and `ecr:BatchCheckLayerAvailability` if required by policy) | `aws_access_key_id_env` + `aws_secret_access_key_env` (+ optional `aws_session_token_env`), worker `AWS_*` env vars, IRSA (`sts:AssumeRoleWithWebIdentity` via `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, optional `AWS_ROLE_SESSION_NAME`), or ECS/EKS Pod Identity container credentials (`AWS_CONTAINER_CREDENTIALS_FULL_URI` / `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` with optional `AWS_CONTAINER_AUTHORIZATION_TOKEN` / `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`); do not set registry credentials |
 | Local filesystem | Read-only access only for optional verification files (`cosign_public_key_file`, `sigstore_trusted_root_file`) and AWS workload token files (`AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`). Production runs fetch SBOMs and attestations over HTTPS, not local file paths (local fixtures are test-only). `collector seed --dest <dir>` writes only to `<dir>`. | File paths in target config or AWS workload-identity env vars |
 
-See [Configuration reference](docs/reference/configuration.md#credentials) for full credential guardrails and `oci_referrer` behavior.
+## Runtime environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `COLLECTOR_IMAGE_REF` | Digest-pinned image reference stamped into `manifest.yaml` by `collector seed` when `--image-ref` is not passed |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Optional OTLP trace export endpoint (`host:port` or `http(s)://host:port[/path]`, no userinfo/query/fragment) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | Optional OTLP trace protocol: `grpc` (default) or `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_INSECURE` | Set `true` to disable TLS for bare `host:port` OTLP endpoints |
+| `TRACEPARENT`, `TRACESTATE` | Optional W3C trace context fallback headers when `Request.TraceContext` is absent |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Worker-level static/session AWS credentials for `provider: ecr` when target `aws_*_env` keys are unset |
+| `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, `AWS_ROLE_SESSION_NAME` | IRSA web-identity credentials for `provider: ecr` (`AWS_ROLE_SESSION_NAME` defaults to `eshu-sbom-attestation`) |
+| `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` | ECS / EKS Pod Identity container credential endpoint for `provider: ecr` |
+| `AWS_CONTAINER_AUTHORIZATION_TOKEN`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` | Optional `Authorization` header value or token file path for container credential endpoints |
+
+See [Configuration reference](docs/reference/configuration.md) and [Telemetry reference](docs/reference/telemetry.md) for full details and guardrails.
 
 ## Documentation
 
-Start at the [documentation index](docs/README.md) if you'd like a map, or jump straight to what you need:
+Start at the [documentation index](docs/README.md) or jump directly to a topic:
 
-| Guide | What you will find |
+| Guide | Contents |
 | --- | --- |
-| [Getting started](docs/getting-started/README.md) | The fastest honest path from a fresh checkout to something working |
-| [Concepts](docs/concepts/README.md) | What it collects, how a claim plays out, and a worked example from the fixtures |
-| [Guides](docs/guides/README.md) | Seeding, operating, and troubleshooting, plus how releases work |
-| [Configuration reference](docs/reference/configuration.md) | Every config key, credentials, and the size limits |
-| [Fact kinds reference](docs/reference/facts.md) | Every fact kind it can return, mirroring the manifest |
+| [Getting started](docs/getting-started/README.md) | Building, testing, and running locally from a fresh checkout |
+| [Concepts](docs/concepts/README.md) | Claim lifecycle, scope cursors, and a worked fixture example |
+| [Guides](docs/guides/README.md) | Seeding, day-to-day operation, troubleshooting, and releasing |
+| [Configuration reference](docs/reference/configuration.md) | Activation config keys, OCI referrers, signature policies, credentials, and environment variables |
+| [Fact kinds reference](docs/reference/facts.md) | Every emitted fact kind, mirroring `manifest.yaml` |
 | [Telemetry reference](docs/reference/telemetry.md) | OTEL bootstrap, `eshu_dp_sbom_attestation_*` metrics, spans, canonical logs, and env vars |
-| [Architecture](docs/architecture/README.md) | Where it sits inside Eshu, what it's made of, and the versions it pins |
-| [Diagrams](docs/diagrams/README.md) | System context, claim lifecycle, and deployment, each with a text version |
-| [Examples](examples/README.md) | The real sample files in this repo and what each one is for |
+| [Architecture](docs/architecture/README.md) | Component boundaries, package layout, and pinned module versions |
+| [Diagrams](docs/diagrams/README.md) | System context, claim lifecycle, and deployment diagrams |
+| [Examples](examples/README.md) | Canonical test fixtures and expected fact output |
 
 ## Related projects
 
-- [Central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md) is the main documentation hub, including [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md).
-- [Eshu core](https://github.com/eshu-hq/eshu) runs this collector and owns the final say on what's stored.
-- [eshu-sdk](https://github.com/eshu-hq/eshu-sdk) holds the shared collector and fact-schema modules.
-- [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) has deployment examples you can copy from.
-- [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md) lists all repositories across the Eshu organization.
-
-## Development
-
-Run `make ci` and you're running the same lint, test, and race checks that CI runs.
-[CONTRIBUTING.md](CONTRIBUTING.md) covers setup in a bit more detail,
-including the tools you'll want installed first. See also
-[config.example.yaml](config.example.yaml) for a copy-paste activation config.
+- [Central Eshu documentation](https://github.com/eshu-hq/eshu/blob/main/docs/public/index.md) — main documentation hub, including [Supply-Chain Traceability](https://github.com/eshu-hq/eshu/blob/main/docs/public/supply-chain-traceability.md), [Start Here](https://github.com/eshu-hq/eshu/blob/main/docs/public/start-here.md), and [Collector and Reducer Readiness](https://github.com/eshu-hq/eshu/blob/main/docs/public/reference/collector-reducer-readiness.md).
+- [Eshu core](https://github.com/eshu-hq/eshu) — runs this collector and owns validation, grants, and storage.
+- [eshu-sdk](https://github.com/eshu-hq/eshu-sdk) — shared collector, fact-schema, OTEL, and runtime contract modules.
+- [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) — deployment manifests and configuration examples.
+- [Repository Map](https://github.com/eshu-hq/eshu/blob/main/REPOSITORIES.md) — overview of all repositories in the Eshu organization.
 
 ## Contributing, security, and license
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first, and keep credentials as environment references, never inline values. If you spot a security issue, please don't file it as a public issue. Report it through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see the organization [SECURITY.md](https://github.com/eshu-hq/.github/blob/main/SECURITY.md) for the full policy. This project is MIT licensed. See [LICENSE](LICENSE).
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and always pass credentials by environment reference rather than inline values. Report security issues privately through [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see the organization [SECURITY.md](https://github.com/eshu-hq/.github/blob/main/SECURITY.md) for the full policy. This project is MIT licensed; see [LICENSE](LICENSE).

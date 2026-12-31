@@ -89,12 +89,12 @@ Three failure classes are specific to these targets:
 
 Registry login works like this. The collector first tries without credentials, then answers the registry's `WWW-Authenticate` challenge. For a Bearer challenge it exchanges credentials for a pull token at the token service, which must use https. For a Basic challenge it sends the login directly. For `provider: ecr` it gets the registry password from ECR `GetAuthorizationToken`. It looks for AWS credentials in this order:
 
-1. `aws_access_key_id_env` and `aws_secret_access_key_env` (plus `aws_session_token_env`), when configured.
-2. The worker's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` environment variables.
-3. A web identity token (`AWS_WEB_IDENTITY_TOKEN_FILE` with `AWS_ROLE_ARN`), as on EKS.
-4. Container credentials (`AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`), as on ECS.
+1. `aws_access_key_id_env` and `aws_secret_access_key_env` (plus optional `aws_session_token_env`), when configured on the target.
+2. The worker's `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (plus optional `AWS_SESSION_TOKEN`) environment variables.
+3. A web identity token (`AWS_WEB_IDENTITY_TOKEN_FILE` with `AWS_ROLE_ARN`, and optional `AWS_ROLE_SESSION_NAME` defaulting to `eshu-sbom-attestation`), as on EKS IRSA.
+4. Container credentials (`AWS_CONTAINER_CREDENTIALS_FULL_URI` or `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI`, with optional `AWS_CONTAINER_AUTHORIZATION_TOKEN` or `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` for the `Authorization` header; file takes precedence when both are set), as on ECS or EKS Pod Identity.
 
-An `ecr` target can't also set registry credentials.
+Shared AWS config profiles and EC2 IMDS are not read. An `ecr` target can't also set registry credentials.
 
 ## Signature verification
 
@@ -122,3 +122,24 @@ Each claim has a deadline set by the host. One document fetch times out after 30
 ## Host scope cursor
 
 `host_scope_cursor` is not something you configure. When the host has a saved note about the last full collection of a scope, it adds that note to the claim config under this key. The collector removes it before reading the rest of the config, ignores one that is malformed or oversized, and may answer `unchanged` when the note still matches. It never reads the key from your own config files. See [Skipping work that has not changed](../concepts/README.md#skipping-work-that-has-not-changed) for what it checks. A clean note holds only a digest, an optional `ETag`, and three guard values: `config_fingerprint`, `digest_version` (`sbom-cursor-v1`), and `full_at`. A full collection is forced at least every 24 hours. When a committed scan is partial or degraded, the collector emits the unconfirmed sentinel (`cursor_value: "sbom-attestation-unconfirmed"`, `hold: false`, with `etag`, `serial`, `watermark_at`, and `metadata` omitted) to clear any prior clean note; a stored sentinel forces a full collection without a conditional GET and never matches as `unchanged`. Retryable and terminal results never emit `"cursor"`.
+
+## CLI modes and runtime environment variables
+
+The binary supports two CLI modes:
+
+- `collector --sdk-stdio` (default when no subcommand is given): reads one `collector-sdk/v1alpha1` JSON request from `stdin`, serves one claim, and writes one JSON result line to `stdout`.
+- `collector seed --dest <dir> [--image-ref <ref@sha256:...>]`: installs the binary and embedded `manifest.yaml` into `<dir>`, stamping the digest-pinned image reference from `--image-ref` or `COLLECTOR_IMAGE_REF` (`--image-ref` takes precedence).
+
+| Environment variable | Scope | Purpose |
+| --- | --- | --- |
+| `COLLECTOR_IMAGE_REF` | `seed` | Digest-pinned image reference stamped into `manifest.yaml` when `--image-ref` is omitted |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `--sdk-stdio` | Optional OTLP trace export endpoint (`host:port` or `http(s)://host:port[/path]`, no userinfo/query/fragment) |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `--sdk-stdio` | Optional OTLP protocol: `grpc` (default) or `http/protobuf` |
+| `OTEL_EXPORTER_OTLP_INSECURE` | `--sdk-stdio` | Set `true` to disable TLS for bare `host:port` OTLP endpoints |
+| `TRACEPARENT`, `TRACESTATE` | `--sdk-stdio` | Optional W3C trace context fallback headers when `Request.TraceContext` is absent |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | `provider: ecr` | Worker-level static/session AWS credentials when target `aws_*_env` keys are unset |
+| `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_ROLE_ARN`, `AWS_ROLE_SESSION_NAME` | `provider: ecr` | IRSA web-identity credentials (`AWS_ROLE_SESSION_NAME` defaults to `eshu-sbom-attestation`) |
+| `AWS_CONTAINER_CREDENTIALS_FULL_URI`, `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` | `provider: ecr` | ECS / EKS Pod Identity container credential endpoint (`https` or loopback/link-local `http`) |
+| `AWS_CONTAINER_AUTHORIZATION_TOKEN`, `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` | `provider: ecr` | Optional `Authorization` header value or token file path for container credential requests (file takes precedence) |
+
+See the [telemetry reference](telemetry.md) for OTEL bootstrap details, metrics, spans, and redaction guarantees.

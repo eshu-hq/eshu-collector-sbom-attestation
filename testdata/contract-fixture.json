@@ -1,0 +1,1057 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "sbom_attestation",
+    "component_id": "dev.eshu.collector.sbom-attestation",
+    "config_handle": "e2e-config:sbom-attestation",
+    "deadline": "2026-10-01T13:00:00Z",
+    "fencing_token": "11",
+    "generation_id": "canonical-generation-ce272c9cb379f12a",
+    "instance_id": "sbom-conformance-e2e",
+    "scope": {
+      "id": "sbom://conformance/producer-fixture",
+      "kind": "sbom_attestation"
+    },
+    "source_run_id": "run-conformance-producer-fixture",
+    "source_system": "sbom_attestation",
+    "work_item_id": "work-conformance-producer-fixture"
+  },
+  "facts": [
+    {
+      "kind": "attestation.signature_verification",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "dsse_envelope_verified": true,
+        "statement_digest": "sha256:6495f30c964d5d982c3386e437116c1e336797625df5cd22fdf36a5a644bb60e",
+        "statement_id": "5790beb83d4e2dc207a928290bfe39ec221404fc8ede402a123a7e9b896af7b4",
+        "verification_policy": "cosign-key",
+        "verification_result": "passed",
+        "verification_status": "passed",
+        "verification_subject": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "verifier_identity": "sha256:9bfd73c15eca1e5d08452da62434851b105dbd1bd84c4491ac5ba3682bd4e6e4"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "6c5a42f16cf5450da7776631d7a7344226fa4fb58e5b879ed7758e6892c35e72",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/slsa-dsse.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/slsa-dsse.json"
+      },
+      "stable_key": "6c5a42f16cf5450da7776631d7a7344226fa4fb58e5b879ed7758e6892c35e72"
+    },
+    {
+      "kind": "attestation.slsa_provenance",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "builder_id": "https://runner.example.test/actions/v1",
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "statement_id": "5790beb83d4e2dc207a928290bfe39ec221404fc8ede402a123a7e9b896af7b4"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "fc319b77efd3cd084a93567b3a6e9fcba42a1ad56415eb845fd3643e368f845e",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/slsa-dsse.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/slsa-dsse.json"
+      },
+      "stable_key": "fc319b77efd3cd084a93567b3a6e9fcba42a1ad56415eb845fd3643e368f845e"
+    },
+    {
+      "kind": "attestation.statement",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "attestation_format": "in-toto",
+        "attestation_version": "https://in-toto.io/Statement/v1",
+        "parse_status": "parsed",
+        "payload_digest": "sha256:6495f30c964d5d982c3386e437116c1e336797625df5cd22fdf36a5a644bb60e",
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "source_format": "json",
+        "statement_digest": "sha256:6495f30c964d5d982c3386e437116c1e336797625df5cd22fdf36a5a644bb60e",
+        "statement_id": "5790beb83d4e2dc207a928290bfe39ec221404fc8ede402a123a7e9b896af7b4",
+        "subject_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "subject_digests": [
+          "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        ],
+        "verification_policy": "",
+        "verification_status": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "054cf6a95d749f24b0d05c19ae6f7d3a76b4f45dbb29d348f628c29d82143668",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/slsa-dsse.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/slsa-dsse.json"
+      },
+      "stable_key": "054cf6a95d749f24b0d05c19ae6f7d3a76b4f45dbb29d348f628c29d82143668"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "copyright": "",
+        "correlation_anchors": [
+          "SPDXRef-Package-requests",
+          "cpe:2.3:a:python-requests:requests:2.31.0:*:*:*:*:*:*:*",
+          "pkg:pypi/requests@2.31.0"
+        ],
+        "cpe": "cpe:2.3:a:python-requests:requests:2.31.0:*:*:*:*:*:*:*",
+        "description": "",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "download_location": "",
+        "hashes": [],
+        "homepage": "",
+        "is_duplicate": false,
+        "licenses": [
+          {
+            "expression": "Apache-2.0"
+          }
+        ],
+        "name": "requests",
+        "package_id": "pypi://pypi.org/simple/requests",
+        "publisher": "",
+        "purl": "pkg:pypi/requests@2.31.0",
+        "spdx_id": "SPDXRef-Package-requests",
+        "supplier_kind": "",
+        "supplier_name": "",
+        "type": "library",
+        "version": "2.31.0"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "2731f1389f7630726fb6e5f30d0d7750db50e89e71b60a10cee6f798bfa73183",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "2731f1389f7630726fb6e5f30d0d7750db50e89e71b60a10cee6f798bfa73183"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924",
+        "copyright": "",
+        "correlation_anchors": [
+          "SPDXRef-Package-lodash",
+          "pkg:npm/lodash@4.17.21"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "download_location": "https://registry.example.test/lodash/-/lodash-4.17.21.tgz",
+        "hashes": [
+          {
+            "algorithm": "SHA256",
+            "value": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+          }
+        ],
+        "homepage": "",
+        "is_duplicate": false,
+        "licenses": [
+          {
+            "expression": "MIT"
+          },
+          {
+            "expression": "MIT"
+          }
+        ],
+        "name": "lodash",
+        "package_id": "npm://registry.npmjs.org/lodash",
+        "publisher": "",
+        "purl": "pkg:npm/lodash@4.17.21",
+        "spdx_id": "SPDXRef-Package-lodash",
+        "supplier_kind": "organization",
+        "supplier_name": "OpenJS Foundation",
+        "type": "library",
+        "version": "4.17.21"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "278eb79685c22b17ede0fd881c22de88928ab86c123c61f28b0df3159ec6f4ee",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "278eb79685c22b17ede0fd881c22de88928ab86c123c61f28b0df3159ec6f4ee"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "bom_ref": "pkg:npm/lodash@4.17.21",
+        "component_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b",
+        "correlation_anchors": [
+          "pkg:npm/lodash@4.17.21"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "group": "",
+        "hashes": [
+          {
+            "algorithm": "SHA-256",
+            "value": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+          }
+        ],
+        "is_duplicate": false,
+        "licenses": [
+          {
+            "id": "MIT"
+          }
+        ],
+        "name": "lodash",
+        "package_id": "npm://registry.npmjs.org/lodash",
+        "publisher": "OpenJS Foundation",
+        "purl": "pkg:npm/lodash@4.17.21",
+        "scope": "",
+        "supplier_name": "OpenJS Foundation",
+        "supplier_url": "https://openjsf.example.test/",
+        "type": "library",
+        "version": "4.17.21"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "4f8da75579501045021c73e79d197028bc47c8a1b049db136c94af656f5cbc08",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "4f8da75579501045021c73e79d197028bc47c8a1b049db136c94af656f5cbc08"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "bom_ref": "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "component_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971",
+        "correlation_anchors": [
+          "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "group": "",
+        "hashes": [
+          {
+            "algorithm": "SHA-256",
+            "value": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ],
+        "is_duplicate": false,
+        "licenses": [],
+        "name": "registry.example.com/library/example",
+        "package_id": "",
+        "publisher": "",
+        "purl": "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "scope": "",
+        "supplier_name": "",
+        "supplier_url": "",
+        "type": "container",
+        "version": "1.2.3"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "676685d7877b6317602ffeb8a7d7683a4bdb041ff21f13e659979de9f42b08e6",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "676685d7877b6317602ffeb8a7d7683a4bdb041ff21f13e659979de9f42b08e6"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "bom_ref": "pkg:npm/lodash@4.17.21#dup",
+        "component_id": "6a43f547dd4b5867390f9359d44d5a4fcddc46fcbdcbef85e82027965c5fe8e9",
+        "correlation_anchors": [
+          "pkg:npm/lodash@4.17.21",
+          "pkg:npm/lodash@4.17.21#dup"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "group": "",
+        "hashes": [],
+        "is_duplicate": true,
+        "licenses": [
+          {
+            "expression": "MIT"
+          }
+        ],
+        "name": "lodash",
+        "package_id": "npm://registry.npmjs.org/lodash",
+        "publisher": "",
+        "purl": "pkg:npm/lodash@4.17.21",
+        "scope": "",
+        "supplier_name": "",
+        "supplier_url": "",
+        "type": "library",
+        "version": "4.17.21"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "6f8575efd1ac4098ac79726223d808c0732e56c61fb3fea024c839978dcd29b1",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "6a43f547dd4b5867390f9359d44d5a4fcddc46fcbdcbef85e82027965c5fe8e9",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "6f8575efd1ac4098ac79726223d808c0732e56c61fb3fea024c839978dcd29b1"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "bom_ref": "pkg:pypi/requests@2.31.0",
+        "component_id": "d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47",
+        "correlation_anchors": [
+          "pkg:pypi/requests@2.31.0"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "group": "",
+        "hashes": [
+          {
+            "algorithm": "SHA-512",
+            "value": "abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123abc123ab"
+          }
+        ],
+        "is_duplicate": false,
+        "licenses": [
+          {
+            "name": "Apache License 2.0"
+          }
+        ],
+        "name": "requests",
+        "package_id": "pypi://pypi.org/simple/requests",
+        "publisher": "",
+        "purl": "pkg:pypi/requests@2.31.0",
+        "scope": "",
+        "supplier_name": "",
+        "supplier_url": "",
+        "type": "library",
+        "version": "2.31.0"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "74ba903f0ed38feb8fefa7123fc1c8d35d3a092362f7628a01a68917529aaa67",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "74ba903f0ed38feb8fefa7123fc1c8d35d3a092362f7628a01a68917529aaa67"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "bom_ref": "",
+        "component_id": "a48fc49afe64ec379ff57b2b0f2b79508fdd7f521c44d85e745561efbb98be8d",
+        "correlation_anchors": [
+          "cpe:2.3:o:alpine:alpine_linux:3.19:*:*:*:*:*:*:*"
+        ],
+        "cpe": "cpe:2.3:o:alpine:alpine_linux:3.19:*:*:*:*:*:*:*",
+        "description": "",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "group": "",
+        "hashes": [],
+        "is_duplicate": false,
+        "licenses": [],
+        "name": "alpine",
+        "package_id": "",
+        "publisher": "",
+        "purl": "",
+        "scope": "",
+        "supplier_name": "",
+        "supplier_url": "",
+        "type": "operating-system",
+        "version": "3.19"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "8c35a2a128a13e07820372a0ef0ef9df6153bc4a7f192de8cf4756f81ae56731",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "a48fc49afe64ec379ff57b2b0f2b79508fdd7f521c44d85e745561efbb98be8d",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "8c35a2a128a13e07820372a0ef0ef9df6153bc4a7f192de8cf4756f81ae56731"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "38789eb42c98cbec67d59d5f0b62fb5b700cec0ab952d2616a1122e78178a814",
+        "copyright": "",
+        "correlation_anchors": [
+          "SPDXRef-Package-alpine"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "download_location": "",
+        "hashes": [],
+        "homepage": "",
+        "is_duplicate": false,
+        "licenses": [],
+        "name": "alpine",
+        "package_id": "",
+        "publisher": "",
+        "purl": "",
+        "spdx_id": "SPDXRef-Package-alpine",
+        "supplier_kind": "",
+        "supplier_name": "",
+        "type": "operating-system",
+        "version": "3.19"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "9f18f036eff8f5c2de456eb181c8f40040603e4699a72bb71886a06cd24fbc62",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "38789eb42c98cbec67d59d5f0b62fb5b700cec0ab952d2616a1122e78178a814",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "9f18f036eff8f5c2de456eb181c8f40040603e4699a72bb71886a06cd24fbc62"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "2a60383e9177f37ef1d1c2d19c30f3e6baf8066fdfeddefbae7907a944c7863b",
+        "copyright": "",
+        "correlation_anchors": [
+          "SPDXRef-Package-lodash-dup",
+          "pkg:npm/lodash@4.17.21"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "download_location": "",
+        "hashes": [],
+        "homepage": "",
+        "is_duplicate": true,
+        "licenses": [
+          {
+            "expression": "MIT"
+          }
+        ],
+        "name": "lodash",
+        "package_id": "npm://registry.npmjs.org/lodash",
+        "publisher": "",
+        "purl": "pkg:npm/lodash@4.17.21",
+        "spdx_id": "SPDXRef-Package-lodash-dup",
+        "supplier_kind": "",
+        "supplier_name": "",
+        "type": "library",
+        "version": "4.17.21"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "cba4a5a2fdffffffc3a054238feaff2402fb28510670c19fa19f89c311f12128",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "2a60383e9177f37ef1d1c2d19c30f3e6baf8066fdfeddefbae7907a944c7863b",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "cba4a5a2fdffffffc3a054238feaff2402fb28510670c19fa19f89c311f12128"
+    },
+    {
+      "kind": "sbom.component",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b",
+        "copyright": "",
+        "correlation_anchors": [
+          "SPDXRef-Image",
+          "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        ],
+        "cpe": "",
+        "description": "",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "download_location": "",
+        "hashes": [
+          {
+            "algorithm": "SHA256",
+            "value": "1111111111111111111111111111111111111111111111111111111111111111"
+          }
+        ],
+        "homepage": "",
+        "is_duplicate": false,
+        "licenses": [],
+        "name": "registry.example.com/library/example",
+        "package_id": "",
+        "publisher": "",
+        "purl": "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "spdx_id": "SPDXRef-Image",
+        "supplier_kind": "organization",
+        "supplier_name": "Example Inc.",
+        "type": "container",
+        "version": "1.2.3"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "fb78f7ddfa2ec1157868d92c4a98e4b994a4cf86df2e74ec5328f36cb355ff2b",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "fb78f7ddfa2ec1157868d92c4a98e4b994a4cf86df2e74ec5328f36cb355ff2b"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "from_component_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971",
+        "relationship_origin": "cyclonedx.dependency",
+        "relationship_type": "DEPENDS_ON",
+        "to_component_id": "d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "17b77b52146ebf7c0dddbb6ecb890263fd738f8939be919d5fdde42f7a9b51e3",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971->d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "17b77b52146ebf7c0dddbb6ecb890263fd738f8939be919d5fdde42f7a9b51e3"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "from_component_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b",
+        "relationship_origin": "cyclonedx.dependency",
+        "relationship_type": "DEPENDS_ON",
+        "to_component_id": "d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "2a404e0f8bdf92d91cc03dbfeb5f497d9c368b3354fb1fe98ffcf4be038b72bd",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b->d0338650fcbea30f42d33d887d997511f5bd21745a946fec760d4771de5e6d47",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "2a404e0f8bdf92d91cc03dbfeb5f497d9c368b3354fb1fe98ffcf4be038b72bd"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "from_component_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924",
+        "relationship_origin": "spdx.relationship",
+        "relationship_type": "DEPENDS_ON",
+        "to_component_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "599397d27896159d78f230f8bd491f19ef11434dd7d18e4a3098edf56ad8e6e7",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924->63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "599397d27896159d78f230f8bd491f19ef11434dd7d18e4a3098edf56ad8e6e7"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "from_component_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971",
+        "relationship_origin": "cyclonedx.dependency",
+        "relationship_type": "DEPENDS_ON",
+        "to_component_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "65b1d44abc02e75dc4a86d5f02cd302464bb329675e8c52160bff7abed1f2854",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "90d23af820494b069619d5ba0de704fc883830c5c0f6e55cb35dd11f3ebdf971->e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "65b1d44abc02e75dc4a86d5f02cd302464bb329675e8c52160bff7abed1f2854"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "from_component_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b",
+        "relationship_origin": "spdx.relationship",
+        "relationship_type": "CONTAINS",
+        "to_component_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "7cfec04a699bbced56f02f1df4a00a5e817f0f745a852198e5941d2ee9e643a4",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b->3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "7cfec04a699bbced56f02f1df4a00a5e817f0f745a852198e5941d2ee9e643a4"
+    },
+    {
+      "kind": "sbom.dependency_relationship",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "from_component_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b",
+        "relationship_origin": "spdx.relationship",
+        "relationship_type": "CONTAINS",
+        "to_component_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "ff46d76a92df1ef33944664ea0d13b8e4585d17132f45bf7f18b914911108359",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b->63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "ff46d76a92df1ef33944664ea0d13b8e4585d17132f45bf7f18b914911108359"
+    },
+    {
+      "kind": "sbom.document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_count": 5,
+        "correlation_anchors": [
+          "https://example.com/spdx/example-1.2.3-7d83",
+          "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "sha256:611e944c1415613f521c3910774951c67ceb84030a149f3cbfb81d7bf696e094"
+        ],
+        "created_at": "2026-05-15T12:00:00Z",
+        "created_by_tool": "syft-1.20.0",
+        "dependency_count": 3,
+        "document_digest": "sha256:611e944c1415613f521c3910774951c67ceb84030a149f3cbfb81d7bf696e094",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "document_name": "registry.example.com/library/example-1.2.3",
+        "document_namespace": "https://example.com/spdx/example-1.2.3-7d83",
+        "format": "spdx",
+        "parse_status": "parsed",
+        "source_format": "json",
+        "spec_version": "SPDX-2.3",
+        "subject_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "subject_digests": [
+          "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        ],
+        "verification_policy": "",
+        "verification_status": "",
+        "warning_count": 2
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "33950861fcd3e288409b320a399bec44836965610d9f6e06dd51918de03c703f",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/spdx.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "33950861fcd3e288409b320a399bec44836965610d9f6e06dd51918de03c703f"
+    },
+    {
+      "kind": "sbom.document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_count": 5,
+        "correlation_anchors": [
+          "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "sha256:e14e4dd9381eb3179bd473d736717e4eef07495ddb24b45edee7170c96356ed0",
+          "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79"
+        ],
+        "created_at": "2026-05-15T12:00:00Z",
+        "created_by_tool": "syft 1.20.0",
+        "dependency_count": 3,
+        "document_digest": "sha256:e14e4dd9381eb3179bd473d736717e4eef07495ddb24b45edee7170c96356ed0",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "document_name": "registry.example.com/library/example",
+        "format": "cyclonedx",
+        "parse_status": "parsed",
+        "serial_number": "urn:uuid:3e671687-395b-41f5-a30f-a58921a69b79",
+        "source_format": "json",
+        "spec_version": "1.5",
+        "subject_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "subject_digests": [
+          "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+        ],
+        "verification_policy": "",
+        "verification_status": "",
+        "warning_count": 3
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "92ad9f70082fcb5f8ad636cfe3ec4741abeb102c396d463b0d06b4bf69bc8541",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/cyclonedx.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "92ad9f70082fcb5f8ad636cfe3ec4741abeb102c396d463b0d06b4bf69bc8541"
+    },
+    {
+      "kind": "sbom.document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_count": 0,
+        "correlation_anchors": [
+          "sha256:cc67932f7b018f95f3dc1afa9ec364f546458af4110039d9c8f21f7b960f816a"
+        ],
+        "created_at": "",
+        "created_by_tool": "",
+        "dependency_count": 0,
+        "document_digest": "sha256:cc67932f7b018f95f3dc1afa9ec364f546458af4110039d9c8f21f7b960f816a",
+        "document_id": "9b9760aa17f84f88ad1aa757fd8ede73dba475ee4d94403a7cedd56f7343a825",
+        "document_name": "",
+        "format": "cyclonedx",
+        "parse_status": "malformed",
+        "serial_number": "",
+        "source_format": "json",
+        "spec_version": "",
+        "subject_digest": "",
+        "subject_digests": [],
+        "verification_policy": "",
+        "verification_status": "",
+        "warning_count": 1
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "dcb5aac8173a692f4f45a31acf8c362e6ef0d18b5c2bf9948ff313686d985d73",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "https://sbom-attestation.example.test/malformed.json",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/malformed.json"
+      },
+      "stable_key": "dcb5aac8173a692f4f45a31acf8c362e6ef0d18b5c2bf9948ff313686d985d73"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b",
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "reference_locator": "",
+        "reference_type": "vcs",
+        "reference_url": "https://git.example.test/lodash/lodash"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "332212afbc05137fcbc63d354e77228c96b73a2ccd0b4fc28f2fc78b3db82cbe",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "e6e972c54e440e34a36ee99c2f1f23d214cc1cb96790a2c578da8bfc184c3f8b:vcs:https://git.example.test/lodash/lodash",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "332212afbc05137fcbc63d354e77228c96b73a2ccd0b4fc28f2fc78b3db82cbe"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reference_locator": "pkg:pypi/requests@2.31.0",
+        "reference_type": "purl",
+        "reference_url": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "3ef03a57450e0631f2162bcfdfbd3bf936c1c563b88f04de6b925d9ef503d0b0",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868:purl:pkg:pypi/requests@2.31.0",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "3ef03a57450e0631f2162bcfdfbd3bf936c1c563b88f04de6b925d9ef503d0b0"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "2a60383e9177f37ef1d1c2d19c30f3e6baf8066fdfeddefbae7907a944c7863b",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reference_locator": "pkg:npm/lodash@4.17.21",
+        "reference_type": "purl",
+        "reference_url": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "611304c68a8d9c952f360e04d377984ca752ba03c599726e89b580d427741acf",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "2a60383e9177f37ef1d1c2d19c30f3e6baf8066fdfeddefbae7907a944c7863b:purl:pkg:npm/lodash@4.17.21",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "611304c68a8d9c952f360e04d377984ca752ba03c599726e89b580d427741acf"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reference_locator": "cpe:2.3:a:python-requests:requests:2.31.0:*:*:*:*:*:*:*",
+        "reference_type": "cpe23Type",
+        "reference_url": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "9a5c0304e327bae100c53b47968870e6d172218b529c25a07168e73462532aa1",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "63d90664ae42066cbc79aeb8e857bc993a6b5710e9a72a513d4461def228b868:cpe23Type:cpe:2.3:a:python-requests:requests:2.31.0:*:*:*:*:*:*:*",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "9a5c0304e327bae100c53b47968870e6d172218b529c25a07168e73462532aa1"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reference_locator": "pkg:npm/lodash@4.17.21",
+        "reference_type": "purl",
+        "reference_url": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "a9486a98c1d44adb6dd0e1fbfb5c66ffdf20c6cd30577648799514cc59ca4d96",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3d5c4281bfd1ec1dc336d554aea1ee5fa8f4c5f622b17640c7f71282cf196924:purl:pkg:npm/lodash@4.17.21",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "a9486a98c1d44adb6dd0e1fbfb5c66ffdf20c6cd30577648799514cc59ca4d96"
+    },
+    {
+      "kind": "sbom.external_reference",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "component_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b",
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reference_locator": "pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "reference_type": "purl",
+        "reference_url": ""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "acf3ba0563f712bdcf5393d6887c1804267420be676875a449702d2f3896b15f",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "4f9c6ffbdc0b1c9367a88270e423d38f4711785e54eb36ea6618d5505f08640b:purl:pkg:oci/example@sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "acf3ba0563f712bdcf5393d6887c1804267420be676875a449702d2f3896b15f"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reason": "component_missing_identity",
+        "summary": "spdx package lacks both PURL external ref and name"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "0414e7f7a5036fa89a6aed7201219e6e49cbaba562e09990750fc2fcde3a0f86",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833:package:SPDXRef-Package-noident",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "0414e7f7a5036fa89a6aed7201219e6e49cbaba562e09990750fc2fcde3a0f86"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "reason": "component_missing_identity",
+        "summary": "cyclonedx component lacks both purl and name"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "0fee450b5f4b1f4356fa03c2b9519077bf98802548f689ee35191f5e19c58f14",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0:component:missing-purl-ref",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "0fee450b5f4b1f4356fa03c2b9519077bf98802548f689ee35191f5e19c58f14"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "reason": "duplicate_component_identity",
+        "summary": "cyclonedx component \"pkg:npm/lodash@4.17.21#dup\" duplicates identity already seen as \"pkg:npm/lodash@4.17.21\""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "3ae0958d7c9729c4a59be1f4aff46ba1ea0aa1bb47b6262140c89a3aa298c523",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0:component:pkg:npm/lodash@4.17.21#dup:duplicate",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "3ae0958d7c9729c4a59be1f4aff46ba1ea0aa1bb47b6262140c89a3aa298c523"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "9b9760aa17f84f88ad1aa757fd8ede73dba475ee4d94403a7cedd56f7343a825",
+        "reason": "malformed_document",
+        "summary": "cyclonedx document could not be parsed: decode cyclonedx json: invalid character 'n' looking for beginning of object key string"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "85d062f7389263898beb40a2fc3effd8e517b788675e223d6c1eb4f84b2bc4b4",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "9b9760aa17f84f88ad1aa757fd8ede73dba475ee4d94403a7cedd56f7343a825:document:malformed",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/malformed.json"
+      },
+      "stable_key": "85d062f7389263898beb40a2fc3effd8e517b788675e223d6c1eb4f84b2bc4b4"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0",
+        "reason": "unsupported_field",
+        "summary": "cyclonedx vulnerabilities section ignored (1 entries); use advisory collectors"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "a5dc4c04b85a4c550bd8fdcb0d930f571288d0d0b0352f9097e6f1682e3f0595",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "3ad3aa66c88afb0031e04fdb41c6ef3b10e9cf4ada4fbe25609620f6d616f0b0:unsupported:vulnerabilities",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/cyclonedx.json"
+      },
+      "stable_key": "a5dc4c04b85a4c550bd8fdcb0d930f571288d0d0b0352f9097e6f1682e3f0595"
+    },
+    {
+      "kind": "sbom.warning",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "document_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833",
+        "reason": "duplicate_component_identity",
+        "summary": "spdx package \"SPDXRef-Package-lodash-dup\" duplicates identity already seen as \"SPDXRef-Package-lodash\""
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "reported",
+      "source_ref": {
+        "fact_key": "f9747ef09b4aecd06a4c79b96c4ec348bee2f407561ae81336f54fa99931c737",
+        "generation_id": "canonical-generation-ce272c9cb379f12a",
+        "record_id": "8a11a63f25381ab7bfef4ed5c0b3dc5f9cd9731096f33d8b87981dc2ddee2833:package:SPDXRef-Package-lodash-dup:duplicate",
+        "scope_id": "sbom://conformance/producer-fixture",
+        "source_system": "sbom_attestation",
+        "uri": "https://sbom-attestation.example.test/spdx.json"
+      },
+      "stable_key": "f9747ef09b4aecd06a4c79b96c4ec348bee2f407561ae81336f54fa99931c737"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "sha256:8376016e4688502b7481f6c79eaea7640af4d68e7f1dcd2e78ea0be93f9c9f9e",
+    "id": "canonical-generation-ce272c9cb379f12a",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "complete",
+  "statuses": [
+    {
+      "class": "complete",
+      "fact_count": 34,
+      "warning_count": 3
+    }
+  ]
+}

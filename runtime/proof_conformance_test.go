@@ -6,9 +6,12 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"strconv"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	sdkcollector "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
@@ -19,64 +22,32 @@ import (
 )
 
 // This file proves the SDK wire conversion and that every emitted fact
-// payload satisfies the pinned fixture-pack schemas.
+// payload satisfies the repository manifest and pinned fixture-pack schemas.
 
-// proofStampKind returns the collector kind stamped on envelopes of one fact
-// kind: document-path facts carry "sbom_document", attestation-path facts
-// carry "sbom_attestation".
-func proofStampKind(kind string) string {
-	switch kind {
-	case document.SBOMDocumentFactKind,
-		document.SBOMComponentFactKind,
-		document.SBOMDependencyRelationshipFactKind,
-		document.SBOMExternalReferenceFactKind,
-		document.SBOMWarningFactKind:
-		return document.CollectorKind
-	default:
-		return CollectorKind
-	}
-}
+// loadProofManifest decodes the repository manifest.yaml so the conformance
+// harness validates against the shipped single-kind manifest (version 0.3.0,
+// collector kind sbom_attestation) rather than a drifted synthetic copy.
+func loadProofManifest(t *testing.T) conformance.Manifest {
+	t.Helper()
 
-// proofManifest declares this producer's emitted families for the conformance
-// harness: the 8 sbom.*/attestation.* kinds at 1.1.0, all reported
-// confidence, trusted to this producer's two collector kinds.
-func proofManifest() conformance.Manifest {
-	families := []conformance.FactFamily{
-		{Kind: document.SBOMDocumentFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.SBOMComponentFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.SBOMDependencyRelationshipFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.SBOMExternalReferenceFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.AttestationStatementFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.AttestationSLSAProvenanceFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.AttestationSignatureVerificationFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
-		{Kind: document.SBOMWarningFactKind, SchemaVersions: []string{document.SBOMAttestationSchemaVersionV1}, SourceConfidence: []string{"reported"}},
+	raw, err := os.ReadFile("../manifest.yaml")
+	if err != nil {
+		t.Fatalf("os.ReadFile(../manifest.yaml) error = %v", err)
 	}
-	return conformance.Manifest{
-		APIVersion: "eshu.dev/v1alpha1",
-		Kind:       "ComponentPackage",
-		Metadata: conformance.Metadata{
-			ID:        "dev.eshu.collector.sbom-attestation",
-			Name:      "SBOM attestation collector",
-			Publisher: "eshu-hq",
-			Version:   "0.1.0",
-		},
-		Spec: conformance.Spec{
-			CompatibleCore: ">=0.1.1 <0.2.0",
-			ComponentType:  "collector",
-			CollectorKinds: []string{document.CollectorKind, CollectorKind},
-			Runtime: conformance.RuntimeContract{
-				SDKProtocol: sdkcollector.ProtocolVersionV1Alpha1,
-				Adapter:     "process",
-			},
-			EmittedFacts: families,
-		},
+	var manifest conformance.Manifest
+	if err := yaml.Unmarshal(raw, &manifest); err != nil {
+		t.Fatalf("yaml.Unmarshal(../manifest.yaml) error = %v", err)
 	}
+	if len(manifest.Spec.CollectorKinds) != 1 || manifest.Spec.CollectorKinds[0] != CollectorKind {
+		t.Fatalf("manifest collectorKinds = %v, want [%q]", manifest.Spec.CollectorKinds, CollectorKind)
+	}
+	return manifest
 }
 
 func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.CoreFactContext, map[string]json.RawMessage) {
 	t.Helper()
 
-	authorizations := []conformance.CoreFactAuthorization{}
+	authorizations := make([]conformance.CoreFactAuthorization, 0, len(manifest.Spec.EmittedFacts))
 	schemas := map[string]json.RawMessage{}
 	for _, family := range manifest.Spec.EmittedFacts {
 		schema, ok := fixturepack.SchemaFor(family.Kind)
@@ -84,12 +55,12 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 			t.Fatalf("pinned fixture pack ships no schema for %q", family.Kind)
 		}
 		schemas[family.Kind] = schema
-		emissions := []conformance.CoreFactEmission{{CollectorKind: proofStampKind(family.Kind), SchemaVersions: family.SchemaVersions}}
+		emissions := []conformance.CoreFactEmission{{CollectorKind: CollectorKind, SchemaVersions: family.SchemaVersions}}
 		authorizations = append(authorizations, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        emissions,
 			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
-			PayloadSchemaRef: family.Kind,
+			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}
 	return &conformance.CoreFactContext{
@@ -99,19 +70,19 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 	}, schemas
 }
 
-// proofClaim builds the core-owned work-item identity for one collected
-// snapshot, mirroring what the host passes at cutover.
+// proofClaim builds the host-owned work-item identity for one collected
+// snapshot, matching the wire claim passed by the Eshu host.
 func proofClaim(collected CollectedSnapshot, fencingToken int64) sdkcollector.Claim {
 	observedAt := collected.Generation.ObservedAt
 	return sdkcollector.Claim{
 		ComponentID:   "dev.eshu.collector.sbom-attestation",
-		InstanceID:    parity8865InstanceID,
+		InstanceID:    parityInstanceID,
 		CollectorKind: CollectorKind,
 		SourceSystem:  CollectorKind,
 		Scope:         sdkcollector.Scope{ID: collected.Scope.ScopeID, Kind: collected.Scope.ScopeKind},
-		SourceRunID:   "run-proof-8865",
+		SourceRunID:   "run-proof-1",
 		GenerationID:  collected.Generation.GenerationID,
-		WorkItemID:    "work-proof-8865",
+		WorkItemID:    "work-proof-1",
 		FencingToken:  strconv.FormatInt(fencingToken, 10),
 		Attempt:       1,
 		Deadline:      observedAt.Add(time.Hour),
@@ -122,12 +93,12 @@ func proofClaim(collected CollectedSnapshot, fencingToken int64) sdkcollector.Cl
 func proofSnapshots(t *testing.T) []sdkcollector.Result {
 	t.Helper()
 
-	plan := parity8865Plan(t)
-	source := parity8865Source(t, plan)
+	plan := parityPlan(t)
+	source := paritySource(t, plan)
 	var fixtures []sdkcollector.Result
 	for _, c := range plan {
-		collected := parity8865Collect(t, source, c)
-		claim := proofClaim(collected, parity8865FencingToken)
+		collected := parityCollect(t, source, c)
+		claim := proofClaim(collected, parityFencingToken)
 		result, err := ToSDKResult(claim, collected)
 		if err != nil {
 			t.Fatalf("ToSDKResult() error = %v", err)
@@ -147,10 +118,10 @@ func proofSnapshots(t *testing.T) []sdkcollector.Result {
 func TestExtractedSDKResultBoundary(t *testing.T) {
 	t.Parallel()
 
-	plan := parity8865Plan(t)
-	source := parity8865Source(t, plan)
-	collected := parity8865Collect(t, source, plan[0])
-	claim := proofClaim(collected, parity8865FencingToken)
+	plan := parityPlan(t)
+	source := paritySource(t, plan)
+	collected := parityCollect(t, source, plan[0])
+	claim := proofClaim(collected, parityFencingToken)
 	result, err := ToSDKResult(claim, collected)
 	if err != nil {
 		t.Fatalf("ToSDKResult() error = %v", err)
@@ -183,7 +154,7 @@ func TestExtractedSDKResultBoundary(t *testing.T) {
 		}
 	}
 
-	bad := proofClaim(collected, parity8865FencingToken)
+	bad := proofClaim(collected, parityFencingToken)
 	bad.FencingToken = "not-an-int"
 	if _, err := ToSDKResult(bad, collected); err == nil {
 		t.Fatal("ToSDKResult with unparseable fencing token succeeded, want terminal caller error")
@@ -196,20 +167,45 @@ func TestExtractedSDKResultBoundary(t *testing.T) {
 }
 
 // TestExtractedPayloadsPassConformance proves every emitted fact payload
-// satisfies the JSON Schema shapes the pinned fixture pack ships, via the
-// schema-only check.
+// satisfies the shipped manifest.yaml and JSON Schema shapes from the pinned
+// fixture pack through conformance.Run(ModeFixture).
 func TestExtractedPayloadsPassConformance(t *testing.T) {
 	t.Parallel()
 
-	manifest := proofManifest()
-	_, schemas := proofCoreFacts(t, manifest)
-	for i, fixture := range proofSnapshots(t) {
+	manifest := loadProofManifest(t)
+	coreFacts, schemas := proofCoreFacts(t, manifest)
+	fixtures := proofSnapshots(t)
+	for i, fixture := range fixtures {
 		if err := conformance.ValidatePayloadSchemas(schemas, fixture); err != nil {
 			t.Fatalf("fixture[%d] payload schema: %v", i, err)
 		}
 		if len(fixture.Facts) == 0 {
 			t.Fatalf("fixture[%d] has no facts, want every emitted fact validated", i)
 		}
+	}
+
+	standalone := conformance.Run(conformance.Request{
+		Mode:           conformance.ModeFixture,
+		Manifest:       manifest,
+		Fixtures:       fixtures,
+		PayloadSchemas: schemas,
+	})
+	if !standalone.OK() {
+		t.Fatalf("standalone conformance.Run() status=%q findings=%+v", standalone.Status, standalone.Findings)
+	}
+
+	coreManifest := manifest
+	coreManifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
+	report := conformance.Run(conformance.Request{
+		Mode:              conformance.ModeFixture,
+		Manifest:          coreManifest,
+		Fixtures:          fixtures,
+		ReservedFactKinds: document.SBOMAttestationFactKinds(),
+		CoreFacts:         coreFacts,
+		PayloadSchemas:    schemas,
+	})
+	if !report.OK() {
+		t.Fatalf("core-facts conformance.Run() status=%q findings=%+v", report.Status, report.Findings)
 	}
 }
 
@@ -220,7 +216,7 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 func TestExtractedHostSubjectPayloadsPassConformance(t *testing.T) {
 	t.Parallel()
 
-	manifest := proofManifest()
+	manifest := loadProofManifest(t)
 	_, schemas := proofCoreFacts(t, manifest)
 
 	cdxRaw := readFixture(t, "../document/testdata/cyclonedx_missing_subject.json")
@@ -261,21 +257,21 @@ func TestExtractedHostSubjectPayloadsPassConformance(t *testing.T) {
 				SubjectID:      tc.subjectID,
 			}
 			source, err := NewClaimedSource(SourceConfig{
-				CollectorInstanceID: parity8865InstanceID,
+				CollectorInstanceID: parityInstanceID,
 				Targets:             []TargetConfig{target},
-				Provider:            &recordingProvider{doc: Document{Body: tc.body, ObservedAt: parity8865ObservedAt}},
-				Now:                 func() time.Time { return parity8865ObservedAt },
+				Provider:            &recordingProvider{doc: Document{Body: tc.body, ObservedAt: parityObservedAt}},
+				Now:                 func() time.Time { return parityObservedAt },
 			})
 			if err != nil {
 				t.Fatalf("NewClaimedSource() error = %v", err)
 			}
 			collected, ok, err := source.NextClaimed(context.Background(), testClaim(
-				CollectorKind, parity8865InstanceID, target.ScopeID, "gen-conformance-"+tc.name, parity8865FencingToken,
+				CollectorKind, parityInstanceID, target.ScopeID, "gen-conformance-"+tc.name, parityFencingToken,
 			))
 			if err != nil || !ok {
 				t.Fatalf("NextClaimed() = (%v, %v), want ok", ok, err)
 			}
-			result, err := ToSDKResult(proofClaim(collected, parity8865FencingToken), collected)
+			result, err := ToSDKResult(proofClaim(collected, parityFencingToken), collected)
 			if err != nil {
 				t.Fatalf("ToSDKResult() error = %v", err)
 			}

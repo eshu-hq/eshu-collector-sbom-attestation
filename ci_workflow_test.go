@@ -279,10 +279,13 @@ func wiringProblems(with map[string]any) []string {
 	if str("coverage-floor") != "90.4" {
 		problems = append(problems, "coverage-floor = "+str("coverage-floor")+", want 90.4 (the floor may only rise)")
 	}
-	for _, key := range []string{"run-lint", "run-test", "run-race", "run-boundary", "run-govulncheck", "run-gosec"} {
+	for _, key := range []string{"run-lint", "run-test", "run-conformance", "run-race", "run-boundary", "run-govulncheck", "run-gosec"} {
 		if !strings.Contains(str(key), "needs.changes.outputs.misc == 'true'") {
 			problems = append(problems, key+" lacks the misc clause: an unclassified PR would skip a Go lane")
 		}
+	}
+	if !strings.Contains(str("conformance-command"), "TestProducerFixtureConformance") {
+		problems = append(problems, "conformance-command runs no producer-fixture conformance gate")
 	}
 	for _, class := range []string{"go", "misc"} {
 		want := "needs.changes.outputs." + class + " == 'true'"

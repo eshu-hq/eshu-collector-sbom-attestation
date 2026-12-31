@@ -293,10 +293,9 @@ func TestClaimedSourceRejectsEmptySourceSystem(t *testing.T) {
 	}
 }
 
-// TestClaimedSourceRefusesCredentialBearingRecordID proves the extraction
-// boundary closes the credential-record channel the in-tree parity pin holds
-// open: a record ID that carries userinfo fails closed instead of shipping
-// into envelopes. Operators carry credentials by env reference, never inline.
+// TestClaimedSourceRefusesCredentialBearingRecordID proves that a record ID
+// carrying userinfo fails closed instead of shipping into envelopes.
+// Operators carry credentials by env reference, never inline.
 func TestClaimedSourceRefusesCredentialBearingRecordID(t *testing.T) {
 	t.Parallel()
 
@@ -396,8 +395,7 @@ func collectClaimed(t *testing.T, source *ClaimedSource, scopeID string) claimed
 	}
 }
 
-// testClaim builds the SDK claim the host delivers for one collection: the
-// fields mirror the workflow.WorkItem the in-tree source took.
+// testClaim builds an SDK claim for one collection.
 func testClaim(kind, instanceID, scopeID, generationID string, fencingToken int64) sdkcollector.Claim {
 	return sdkcollector.Claim{
 		CollectorKind: kind,
