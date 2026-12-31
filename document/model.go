@@ -9,11 +9,9 @@ import (
 	sdkidentity "github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
-// Provenance: envelope shape ported from go/internal/facts/models.go at core
-// commit 695a0e0d9b. The collector owns its emission envelope; the SDK Fact
-// mapping happens at the runtime boundary. stableID resolves through the
-// published factschema identity package, whose StableID body is identical to
-// the in-tree one; the parity proof pins byte-identical IDs.
+// The collector owns its emission envelope; the SDK Fact mapping happens at
+// the runtime boundary. stableID resolves through the published factschema
+// identity package, and the parity tests pin deterministic IDs.
 
 // SourceConfidenceReported marks facts returned by an external system.
 const SourceConfidenceReported = "reported"

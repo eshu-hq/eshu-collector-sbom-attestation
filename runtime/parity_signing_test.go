@@ -15,14 +15,14 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )
 
-// parity8865SignedEnvelope wraps payload in a DSSE envelope signed by an
+// paritySignedEnvelope wraps payload in a DSSE envelope signed by an
 // Ed25519 key derived from a fixed, public test seed, and returns the key
 // policy that verifies it. Ed25519 signatures are deterministic, so the
 // envelope and every emitted payload byte stay reproducible for the parity
 // fixture. The seed is test data, not a secret.
-func parity8865SignedEnvelope(t *testing.T, payload []byte) ([]byte, *sigverify.Policy) {
+func paritySignedEnvelope(t *testing.T, payload []byte) ([]byte, *sigverify.Policy) {
 	t.Helper()
-	seed := sha256.Sum256([]byte("eshu sbom-attestation parity 8865 test seed"))
+	seed := sha256.Sum256([]byte("eshu sbom-attestation parity test seed"))
 	key := ed25519.NewKeyFromSeed(seed[:])
 	sig := ed25519.Sign(key, sigverify.PAE(sigverify.InTotoPayloadType, payload))
 	raw, err := json.Marshal(map[string]any{

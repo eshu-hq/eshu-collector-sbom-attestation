@@ -183,11 +183,9 @@ func (s *ClaimedSource) envelopes(
 	}
 	sourceURI := safeSourceURI(firstNonBlank(document.SourceURI, target.SourceURI, target.DocumentURL, target.Registry))
 	sourceRecordID := firstNonBlank(document.SourceRecordID, target.SourceRecordID, target.ReferrerDigest, target.DocumentURL, target.ScopeID)
-	// Extraction boundary (in-tree parity pin holds this channel open and
-	// names this refusal): a record ID that carries userinfo fails closed
-	// instead of shipping a credential into envelopes. In-tree bytes stay
-	// frozen for cutover comparability; the extracted producer refuses.
-	// Operators carry credentials by env reference, never inline.
+	// Fail closed on any record ID that carries userinfo instead of shipping
+	// credentials into envelopes. Operators carry credentials by env reference,
+	// never inline.
 	if urlredact.CarriesUserinfo(sourceRecordID) {
 		return nil, time.Time{}, fmt.Errorf("SBOM attestation scope %q carries a credential-bearing record ID: configure an explicit source_record_id and carry credentials by env reference", target.ScopeID)
 	}

@@ -18,7 +18,7 @@
 #   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
 # Go tools (passed as inputs; hash-verified by the toolchain on install):
 #   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
-#   gosec v2.30.0 (this repo's measured 1-triage baseline, see #13),
+#   gosec v2.30.0 (this repo's measured 1-triage baseline),
 #   actionlint v1.7.12 (tarball, sha256-checked upstream).
 name: ci
 
@@ -79,8 +79,8 @@ jobs:
               # Every entry is grep-proven test- or embed-consumed:
               # testdata/** via document/*_fixture_test.go (readFixture),
               # document/parser_bench_test.go, runtime/source_test.go and
-              # runtime/source_parity_8865_test.go (readFixture ../document
-              # plus parity8865FixturePath), and cmd/collector/main_test.go;
+              # runtime/source_parity_test.go (readFixture ../document
+              # plus parityFixturePath), and cmd/collector/main_test.go;
               # **/*.json via the same fixture readers; manifest.yaml via
               # manifest_test.go (os.ReadFile), manifest.go (go:embed), and
               # cmd/collector/seed_test.go. This repo has no *.example.*

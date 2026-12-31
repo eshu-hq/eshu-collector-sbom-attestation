@@ -17,53 +17,53 @@ import (
 )
 
 // Parity case pins. The plan, provider, and record/load helpers live in
-// source_parity_8865_test.go; this file holds the Test functions so neither
+// source_parity_test.go; this file holds the Test functions so neither
 // file breaches the 500-line cap.
 
-// TestSBOM8865ParityLiveAgreesWithFixture is the source-parity pin:
+// TestSBOMParityLiveAgreesWithFixture is the source-parity pin:
 // live collection and fixture agree per scope on IDs, kinds, stable keys,
 // boundary attributes, and payload bytes.
-func TestSBOM8865ParityLiveAgreesWithFixture(t *testing.T) {
+func TestSBOMParityLiveAgreesWithFixture(t *testing.T) {
 	t.Parallel()
 
-	if os.Getenv("UPDATE_8865_PARITY") != "" {
-		plan := parity8865Plan(t)
-		source := parity8865Source(t, plan)
-		fixture := parity8865Fixture{}
+	if os.Getenv("UPDATE_PARITY") != "" {
+		plan := parityPlan(t)
+		source := paritySource(t, plan)
+		fixture := parityFixture{}
 		for _, c := range plan {
-			fixture.Scopes = append(fixture.Scopes, parity8865Record(parity8865Collect(t, source, c)))
+			fixture.Scopes = append(fixture.Scopes, parityRecord(parityCollect(t, source, c)))
 		}
 		raw, err := json.MarshalIndent(fixture, "", "  ")
 		if err != nil {
 			t.Fatalf("marshal fixture: %v", err)
 		}
-		if err := os.WriteFile(parity8865FixturePath, append(raw, '\n'), 0o644); err != nil {
+		if err := os.WriteFile(parityFixturePath, append(raw, '\n'), 0o644); err != nil {
 			t.Fatalf("write fixture: %v", err)
 		}
-		t.Logf("rewrote %s from live output; rerun without UPDATE_8865_PARITY=1", parity8865FixturePath)
+		t.Logf("rewrote %s from live output; rerun without UPDATE_PARITY=1", parityFixturePath)
 		return
 	}
 
-	fixture := parity8865LoadFixture(t)
-	plan := parity8865Plan(t)
+	fixture := parityLoadFixture(t)
+	plan := parityPlan(t)
 	if len(fixture.Scopes) != len(plan) {
 		t.Fatalf("fixture scopes = %d, want %d", len(fixture.Scopes), len(plan))
 	}
 
-	source := parity8865Source(t, plan)
+	source := paritySource(t, plan)
 	for i, c := range plan {
 		expected := fixture.Scopes[i]
 		if expected.ScopeID != c.target.ScopeID {
 			t.Fatalf("fixture scope[%d] = %q, want %q", i, expected.ScopeID, c.target.ScopeID)
 		}
-		collected := parity8865Collect(t, source, c)
+		collected := parityCollect(t, source, c)
 		if collected.Scope.ScopeID != expected.ScopeID {
 			t.Fatalf("live ScopeID = %q, want %q", collected.Scope.ScopeID, expected.ScopeID)
 		}
 		if collected.Generation.GenerationID != expected.GenerationID {
 			t.Fatalf("live GenerationID = %q, want %q", collected.Generation.GenerationID, expected.GenerationID)
 		}
-		envelopes := parity8865Drain(collected)
+		envelopes := parityDrain(collected)
 		if len(envelopes) != len(expected.Envelopes) {
 			t.Fatalf("live envelopes = %d, want %d for scope %q", len(envelopes), len(expected.Envelopes), expected.ScopeID)
 		}
@@ -74,10 +74,10 @@ func TestSBOM8865ParityLiveAgreesWithFixture(t *testing.T) {
 			wantKeys = append(wantKeys, recorded.StableKey)
 		}
 		slices.Sort(wantKeys)
-		if got := parity8865KindMultiset(envelopes); !maps.Equal(got, wantKinds) {
+		if got := parityKindMultiset(envelopes); !maps.Equal(got, wantKinds) {
 			t.Fatalf("live kinds = %v, want %v for scope %q", got, wantKinds, expected.ScopeID)
 		}
-		if got := parity8865StableKeys(envelopes); !slices.Equal(got, wantKeys) {
+		if got := parityStableKeys(envelopes); !slices.Equal(got, wantKeys) {
 			t.Fatalf("live stable keys differ from fixture for scope %q", expected.ScopeID)
 		}
 		for j, envelope := range envelopes {
@@ -87,16 +87,16 @@ func TestSBOM8865ParityLiveAgreesWithFixture(t *testing.T) {
 				recorded.CollectorKind, recorded.SourceConfidence,
 				recorded.SourceURI, recorded.SourceRecordID,
 			}, "\x00")
-			if got := parity8865AttrKey(envelope); got != wantAttr {
+			if got := parityAttrKey(envelope); got != wantAttr {
 				t.Fatalf("live boundary attributes differ from fixture for scope %q key %q", expected.ScopeID, envelope.StableFactKey)
 			}
-			if envelope.FencingToken != parity8865FencingToken {
-				t.Fatalf("FencingToken = %d, want %d", envelope.FencingToken, parity8865FencingToken)
+			if envelope.FencingToken != parityFencingToken {
+				t.Fatalf("FencingToken = %d, want %d", envelope.FencingToken, parityFencingToken)
 			}
 			if envelope.SchemaVersion != document.SBOMAttestationSchemaVersionV1 {
 				t.Fatalf("SchemaVersion = %q, want %q for kind %q", envelope.SchemaVersion, document.SBOMAttestationSchemaVersionV1, envelope.FactKind)
 			}
-			if got, want := parity8865CanonicalJSON(t, envelope.Payload), parity8865CanonicalJSON(t, recorded.Payload); !bytes.Equal(got, want) {
+			if got, want := parityCanonicalJSON(t, envelope.Payload), parityCanonicalJSON(t, recorded.Payload); !bytes.Equal(got, want) {
 				t.Fatalf("live payload bytes differ from fixture for scope %q kind %q key %q", expected.ScopeID, envelope.FactKind, envelope.StableFactKey)
 			}
 		}
@@ -115,52 +115,51 @@ func TestSBOM8865ParityLiveAgreesWithFixture(t *testing.T) {
 	}
 }
 
-// TestSBOM8865ParityDuplicateDeliveryIsStable pins duplicate safety: two
+// TestSBOMParityDuplicateDeliveryIsStable pins duplicate safety: two
 // identical claims per scope emit identical stable-key sets and payload
-// bytes, so a redelivered generation commits idempotently at the core
-// boundary. Every plan scope is pinned, since ROLLBACK_DRAFT.md step 5 cites
-// this test for general redelivery safety.
-func TestSBOM8865ParityDuplicateDeliveryIsStable(t *testing.T) {
+// bytes, so a redelivered generation commits idempotently at the host
+// boundary.
+func TestSBOMParityDuplicateDeliveryIsStable(t *testing.T) {
 	t.Parallel()
 
-	plan := parity8865Plan(t)
-	source := parity8865Source(t, plan)
+	plan := parityPlan(t)
+	source := paritySource(t, plan)
 	for _, c := range plan {
-		first := parity8865Drain(parity8865Collect(t, source, c))
-		second := parity8865Drain(parity8865Collect(t, source, c))
-		if !slices.Equal(parity8865StableKeys(first), parity8865StableKeys(second)) {
+		first := parityDrain(parityCollect(t, source, c))
+		second := parityDrain(parityCollect(t, source, c))
+		if !slices.Equal(parityStableKeys(first), parityStableKeys(second)) {
 			t.Fatalf("duplicate claims emit different stable keys for scope %q; redelivery would not be idempotent", c.target.ScopeID)
 		}
 		for i := range first {
-			if got, want := parity8865CanonicalJSON(t, first[i].Payload), parity8865CanonicalJSON(t, second[i].Payload); !bytes.Equal(got, want) {
+			if got, want := parityCanonicalJSON(t, first[i].Payload), parityCanonicalJSON(t, second[i].Payload); !bytes.Equal(got, want) {
 				t.Fatalf("duplicate claims emit different payload bytes for scope %q key %q", c.target.ScopeID, first[i].StableFactKey)
 			}
 		}
 	}
 }
 
-// TestSBOM8865ParityHostileInputsPin pins the hostile half: malformed
+// TestSBOMParityHostileInputsPin pins the hostile half: malformed
 // documents, credential redaction, blank statement status, no OCI facts on
 // any scope, the record-ID channel, and the document/attestation
 // collector-kind boundary.
-func TestSBOM8865ParityHostileInputsPin(t *testing.T) {
+func TestSBOMParityHostileInputsPin(t *testing.T) {
 	t.Parallel()
 
-	plan := parity8865Plan(t)
-	source := parity8865Source(t, plan)
+	plan := parityPlan(t)
+	source := paritySource(t, plan)
 
 	assertNoOCIReferrerFacts := func(scope string, envelopes []Envelope) {
 		t.Helper()
 		for i := range envelopes {
-			// "oci_registry.image_referrer" is the registry lane's kind
-			// (core-side); the runtime must never emit it.
+			// "oci_registry.image_referrer" is the registry lane's kind;
+			// this runtime must never emit it.
 			if envelopes[i].FactKind == "oci_registry.image_referrer" {
 				t.Fatalf("runtime emitted OCI referrer fact %q in scope %s; OCI collector owns those facts", envelopes[i].FactID, scope)
 			}
 		}
 	}
 
-	malformed := parity8865Drain(parity8865Collect(t, source, plan[3]))
+	malformed := parityDrain(parityCollect(t, source, plan[3]))
 	var doc, warning *Envelope
 	for i := range malformed {
 		switch malformed[i].FactKind {
@@ -184,7 +183,7 @@ func TestSBOM8865ParityHostileInputsPin(t *testing.T) {
 		t.Fatalf("warning reason = %q, want malformed_document", got)
 	}
 
-	configured := parity8865Drain(parity8865Collect(t, source, plan[0]))
+	configured := parityDrain(parityCollect(t, source, plan[0]))
 	assertNoOCIReferrerFacts("configured", configured)
 	for _, envelope := range configured {
 		for _, locator := range []string{envelope.SourceRef.SourceURI, payloadString(envelope.Payload, "source_uri")} {
@@ -209,10 +208,10 @@ func TestSBOM8865ParityHostileInputsPin(t *testing.T) {
 		}
 	}
 
-	referrer := parity8865Drain(parity8865Collect(t, source, plan[1]))
+	referrer := parityDrain(parityCollect(t, source, plan[1]))
 	assertNoOCIReferrerFacts("spdx-referrer", referrer)
 
-	attested := parity8865Drain(parity8865Collect(t, source, plan[2]))
+	attested := parityDrain(parityCollect(t, source, plan[2]))
 	assertNoOCIReferrerFacts("attested", attested)
 	for _, envelope := range attested {
 		if envelope.CollectorKind != string(CollectorKind) {
@@ -226,23 +225,21 @@ func TestSBOM8865ParityHostileInputsPin(t *testing.T) {
 	}
 }
 
-// TestSBOM8865ParityInTreeEmissionCarriesEnforcementKeys pins the delegation
-// delta's in-tree half: every emitted envelope carries a non-blank
-// collector kind and the fencing token, the keys future grant enforcement
-// will key on. Fail-closed behavior of the extracted producer is NOT pinned
-// here (no grant mechanism exists in-tree); it is an open cutover item.
-func TestSBOM8865ParityInTreeEmissionCarriesEnforcementKeys(t *testing.T) {
+// TestSBOMParityEmissionCarriesEnforcementKeys pins that every emitted
+// envelope carries a non-blank collector kind and the fencing token required
+// by host-side grant and lease enforcement.
+func TestSBOMParityEmissionCarriesEnforcementKeys(t *testing.T) {
 	t.Parallel()
 
-	plan := parity8865Plan(t)
-	source := parity8865Source(t, plan)
+	plan := parityPlan(t)
+	source := paritySource(t, plan)
 	for _, c := range plan {
-		for _, envelope := range parity8865Drain(parity8865Collect(t, source, c)) {
+		for _, envelope := range parityDrain(parityCollect(t, source, c)) {
 			if envelope.CollectorKind == "" {
 				t.Fatalf("CollectorKind is blank for kind %q; grant enforcement has nothing to key on", envelope.FactKind)
 			}
-			if envelope.FencingToken != parity8865FencingToken {
-				t.Fatalf("FencingToken = %d, want %d", envelope.FencingToken, parity8865FencingToken)
+			if envelope.FencingToken != parityFencingToken {
+				t.Fatalf("FencingToken = %d, want %d", envelope.FencingToken, parityFencingToken)
 			}
 		}
 	}

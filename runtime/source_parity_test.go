@@ -20,29 +20,29 @@ import (
 // These tests prove the claimed-source behavior that must be reproduced
 // exactly: the same scopes, kinds, stable keys, fencing tokens, collector
 // kinds, and payload bytes as the recorded fixture
-// (testdata/8865-parity-sbom-attestation.json, cut from a live run with the
+// (testdata/parity-sbom-attestation.json, cut from a live run with the
 // same fixed clock). The collector is claim-driven, so every scope is
 // collected through ClaimedSource.NextClaimed with a fixed work item.
-// Regenerate with UPDATE_8865_PARITY=1, then rerun normally to verify the
+// Regenerate with UPDATE_PARITY=1, then rerun normally to verify the
 // committed bytes. Grant enforcement and durable commit/lease semantics are
-// core-owned and out of scope.
+// host-owned and out of scope.
 
-const parity8865FixturePath = "testdata/8865-parity-sbom-attestation.json"
+const parityFixturePath = "testdata/parity-sbom-attestation.json"
 
 const (
-	parity8865InstanceID   = "sbom-parity-8865"
-	parity8865FencingToken = int64(7)
+	parityInstanceID   = "sbom-parity"
+	parityFencingToken = int64(7)
 )
 
-var parity8865ObservedAt = time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
+var parityObservedAt = time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)
 
-// parity8865Provider serves one fixed document per scope so every collection
+// parityProvider serves one fixed document per scope so every collection
 // is byte-deterministic under the fixed clock.
-type parity8865Provider struct {
+type parityProvider struct {
 	docs map[string]Document
 }
 
-func (p *parity8865Provider) FetchDocument(_ context.Context, target TargetConfig) (Document, error) {
+func (p *parityProvider) FetchDocument(_ context.Context, target TargetConfig) (Document, error) {
 	doc, ok := p.docs[target.ScopeID]
 	if !ok {
 		return Document{}, fmt.Errorf("parity provider has no document for scope %q", target.ScopeID)
@@ -50,16 +50,16 @@ func (p *parity8865Provider) FetchDocument(_ context.Context, target TargetConfi
 	return doc, nil
 }
 
-type parity8865Case struct {
+type parityCase struct {
 	target       TargetConfig
 	generationID string
 	body         []byte
 	sourceURI    string
 }
 
-// parity8865Plan rebuilds the exact inputs the fixture was cut from, so
+// parityPlan rebuilds the exact inputs the fixture was cut from, so
 // stable keys and payload bytes reproduce deterministically.
-func parity8865Plan(t *testing.T) []parity8865Case {
+func parityPlan(t *testing.T) []parityCase {
 	t.Helper()
 
 	slsa := []byte(`{
@@ -75,8 +75,8 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 			}
 		}
 	}`)
-	signedSLSA, slsaPolicy := parity8865SignedEnvelope(t, slsa)
-	return []parity8865Case{
+	signedSLSA, slsaPolicy := paritySignedEnvelope(t, slsa)
+	return []parityCase{
 		{
 			target: TargetConfig{
 				ScopeID:        "sbom-attestation://parity/cyclonedx-configured",
@@ -84,12 +84,12 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 				ArtifactKind:   ArtifactKindSBOM,
 				DocumentFormat: DocumentFormatCycloneDX,
 				DocumentURL:    "https://user:secret@sbom.example.test/private/demo-cyclonedx.json?token=secret#frag",
-				// Explicit record ID: the extracted producer refuses
-				// credential-bearing record IDs, so the parity plan carries
-				// its own (the URI still proves safeSourceURI redaction).
+				// Explicit record ID: credential-bearing record IDs are
+				// refused, so the parity plan carries its own while the URI
+				// still proves safeSourceURI redaction.
 				SourceRecordID: "parity-demo-cyclonedx",
 			},
-			generationID: "sbom-attestation:parity-gen-8865-1",
+			generationID: "sbom-attestation:parity-gen-1",
 			body:         readFixture(t, "../document/testdata/cyclonedx_image_subject.json"),
 			sourceURI:    "https://user:secret@sbom.example.test/private/demo-cyclonedx.json?token=secret#frag",
 		},
@@ -105,7 +105,7 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 				SubjectDigest:  testSubjectDigest,
 				ReferrerDigest: testReferrerDigest,
 			},
-			generationID: "sbom-attestation:parity-gen-8865-2",
+			generationID: "sbom-attestation:parity-gen-2",
 			body:         readFixture(t, "../document/testdata/spdx_image_subject.json"),
 		},
 		{
@@ -122,7 +122,7 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 				VerificationPolicy: "cosign-key",
 				Verification:       slsaPolicy,
 			},
-			generationID: "sbom-attestation:parity-gen-8865-3",
+			generationID: "sbom-attestation:parity-gen-3",
 			body:         signedSLSA,
 		},
 		{
@@ -133,16 +133,15 @@ func parity8865Plan(t *testing.T) []parity8865Case {
 				DocumentFormat: DocumentFormatCycloneDX,
 				DocumentURL:    "https://sbom.example.test/private/malformed.json",
 			},
-			generationID: "sbom-attestation:parity-gen-8865-4",
+			generationID: "sbom-attestation:parity-gen-4",
 			body:         readFixture(t, "../document/testdata/cyclonedx_malformed.json"),
 			sourceURI:    "https://sbom.example.test/private/malformed.json",
 		},
 	}
 }
 
-// parity8865Source builds one claimed source over the plan with the fixed
-// clock, mirroring service.go minus the ECR provider.
-func parity8865Source(t *testing.T, plan []parity8865Case) *ClaimedSource {
+// paritySource builds one claimed source over the plan with the fixed clock.
+func paritySource(t *testing.T, plan []parityCase) *ClaimedSource {
 	t.Helper()
 
 	targets := make([]TargetConfig, 0, len(plan))
@@ -152,14 +151,14 @@ func parity8865Source(t *testing.T, plan []parity8865Case) *ClaimedSource {
 		docs[c.target.ScopeID] = Document{
 			Body:       c.body,
 			SourceURI:  c.sourceURI,
-			ObservedAt: parity8865ObservedAt,
+			ObservedAt: parityObservedAt,
 		}
 	}
 	source, err := NewClaimedSource(SourceConfig{
-		CollectorInstanceID: parity8865InstanceID,
+		CollectorInstanceID: parityInstanceID,
 		Targets:             targets,
-		Provider:            &parity8865Provider{docs: docs},
-		Now:                 func() time.Time { return parity8865ObservedAt },
+		Provider:            &parityProvider{docs: docs},
+		Now:                 func() time.Time { return parityObservedAt },
 	})
 	if err != nil {
 		t.Fatalf("NewClaimedSource() error = %v", err)
@@ -167,11 +166,11 @@ func parity8865Source(t *testing.T, plan []parity8865Case) *ClaimedSource {
 	return source
 }
 
-func parity8865Collect(t *testing.T, source *ClaimedSource, c parity8865Case) CollectedSnapshot {
+func parityCollect(t *testing.T, source *ClaimedSource, c parityCase) CollectedSnapshot {
 	t.Helper()
 
 	collected, ok, err := source.NextClaimed(context.Background(), testClaim(
-		CollectorKind, parity8865InstanceID, c.target.ScopeID, c.generationID, parity8865FencingToken,
+		CollectorKind, parityInstanceID, c.target.ScopeID, c.generationID, parityFencingToken,
 	))
 	if err != nil {
 		t.Fatalf("NextClaimed(%q) error = %v", c.target.ScopeID, err)
@@ -182,7 +181,7 @@ func parity8865Collect(t *testing.T, source *ClaimedSource, c parity8865Case) Co
 	return collected
 }
 
-func parity8865Drain(collected CollectedSnapshot) []Envelope {
+func parityDrain(collected CollectedSnapshot) []Envelope {
 	envelopes := append([]Envelope(nil), collected.Envelopes...)
 	slices.SortFunc(envelopes, func(a, b Envelope) int {
 		return strings.Compare(a.StableFactKey, b.StableFactKey)
@@ -190,7 +189,7 @@ func parity8865Drain(collected CollectedSnapshot) []Envelope {
 	return envelopes
 }
 
-func parity8865KindMultiset(envelopes []Envelope) map[string]int {
+func parityKindMultiset(envelopes []Envelope) map[string]int {
 	counts := map[string]int{}
 	for _, envelope := range envelopes {
 		counts[envelope.FactKind]++
@@ -198,7 +197,7 @@ func parity8865KindMultiset(envelopes []Envelope) map[string]int {
 	return counts
 }
 
-func parity8865StableKeys(envelopes []Envelope) []string {
+func parityStableKeys(envelopes []Envelope) []string {
 	keys := make([]string, 0, len(envelopes))
 	for _, envelope := range envelopes {
 		keys = append(keys, envelope.StableFactKey)
@@ -207,7 +206,7 @@ func parity8865StableKeys(envelopes []Envelope) []string {
 	return keys
 }
 
-func parity8865CanonicalJSON(t *testing.T, payload map[string]any) []byte {
+func parityCanonicalJSON(t *testing.T, payload map[string]any) []byte {
 	t.Helper()
 
 	raw, err := json.Marshal(payload)
@@ -217,10 +216,10 @@ func parity8865CanonicalJSON(t *testing.T, payload map[string]any) []byte {
 	return raw
 }
 
-// parity8865AttrKey binds the host-enforced boundary attributes to the stable
+// parityAttrKey binds the host-enforced boundary attributes to the stable
 // key. Payload bytes compare separately, so counts survive the int/float64
 // JSON round-trip instead of failing on Go type identity.
-func parity8865AttrKey(envelope Envelope) string {
+func parityAttrKey(envelope Envelope) string {
 	return strings.Join([]string{
 		envelope.StableFactKey,
 		envelope.FactKind,
@@ -232,7 +231,7 @@ func parity8865AttrKey(envelope Envelope) string {
 	}, "\x00")
 }
 
-type parity8865RecordedEnvelope struct {
+type parityRecordedEnvelope struct {
 	FactKind         string         `json:"fact_kind"`
 	StableKey        string         `json:"stable_key"`
 	SchemaVersion    string         `json:"schema_version"`
@@ -244,21 +243,21 @@ type parity8865RecordedEnvelope struct {
 	Payload          map[string]any `json:"payload"`
 }
 
-type parity8865RecordedScope struct {
-	ScopeID      string                       `json:"scope_id"`
-	GenerationID string                       `json:"generation_id"`
-	Envelopes    []parity8865RecordedEnvelope `json:"envelopes"`
+type parityRecordedScope struct {
+	ScopeID      string                   `json:"scope_id"`
+	GenerationID string                   `json:"generation_id"`
+	Envelopes    []parityRecordedEnvelope `json:"envelopes"`
 }
 
-type parity8865Fixture struct {
-	Scopes []parity8865RecordedScope `json:"scopes"`
+type parityFixture struct {
+	Scopes []parityRecordedScope `json:"scopes"`
 }
 
-func parity8865Record(collected CollectedSnapshot) parity8865RecordedScope {
-	envelopes := parity8865Drain(collected)
-	recorded := make([]parity8865RecordedEnvelope, 0, len(envelopes))
+func parityRecord(collected CollectedSnapshot) parityRecordedScope {
+	envelopes := parityDrain(collected)
+	recorded := make([]parityRecordedEnvelope, 0, len(envelopes))
 	for _, envelope := range envelopes {
-		recorded = append(recorded, parity8865RecordedEnvelope{
+		recorded = append(recorded, parityRecordedEnvelope{
 			FactKind:         envelope.FactKind,
 			StableKey:        envelope.StableFactKey,
 			SchemaVersion:    envelope.SchemaVersion,
@@ -270,25 +269,25 @@ func parity8865Record(collected CollectedSnapshot) parity8865RecordedScope {
 			Payload:          envelope.Payload,
 		})
 	}
-	return parity8865RecordedScope{
+	return parityRecordedScope{
 		ScopeID:      collected.Scope.ScopeID,
 		GenerationID: collected.Generation.GenerationID,
 		Envelopes:    recorded,
 	}
 }
 
-func parity8865LoadFixture(t *testing.T) parity8865Fixture {
+func parityLoadFixture(t *testing.T) parityFixture {
 	t.Helper()
 
-	raw, err := os.ReadFile(parity8865FixturePath)
+	raw, err := os.ReadFile(parityFixturePath)
 	if err != nil {
-		t.Fatalf("read fixture %s: %v (regenerate with UPDATE_8865_PARITY=1)", parity8865FixturePath, err)
+		t.Fatalf("read fixture %s: %v (regenerate with UPDATE_PARITY=1)", parityFixturePath, err)
 	}
-	var fixture parity8865Fixture
+	var fixture parityFixture
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(&fixture); err != nil {
-		t.Fatalf("decode fixture %s: %v", parity8865FixturePath, err)
+		t.Fatalf("decode fixture %s: %v", parityFixturePath, err)
 	}
 	return fixture
 }

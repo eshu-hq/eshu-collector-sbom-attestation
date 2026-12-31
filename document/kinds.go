@@ -3,11 +3,8 @@
 
 package document
 
-// Provenance: fact-kind vocabulary ported from
-// go/internal/facts/supply/chain/sbom_attestation.go at core commit
-// 695a0e0d9b. All eight kinds share schema 1.1.0
-// (SBOMAttestationSchemaVersionV1); the grant census lives core-side until
-// cutover.
+// All eight SBOM and attestation fact kinds share schema 1.1.0
+// (SBOMAttestationSchemaVersionV1); producer grant enforcement lives host-side.
 
 const (
 	// SBOMDocumentFactKind identifies one parsed or attempted SBOM document.

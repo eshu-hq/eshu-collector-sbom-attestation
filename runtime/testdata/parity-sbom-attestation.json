@@ -2,7 +2,7 @@
   "scopes": [
     {
       "scope_id": "sbom-attestation://parity/cyclonedx-configured",
-      "generation_id": "sbom-attestation:parity-gen-8865-1",
+      "generation_id": "sbom-attestation:parity-gen-1",
       "envelopes": [
         {
           "fact_kind": "sbom.component",
@@ -350,7 +350,7 @@
     },
     {
       "scope_id": "sbom-attestation://parity/spdx-referrer",
-      "generation_id": "sbom-attestation:parity-gen-8865-2",
+      "generation_id": "sbom-attestation:parity-gen-2",
       "envelopes": [
         {
           "fact_kind": "sbom.external_reference",
@@ -758,7 +758,7 @@
     },
     {
       "scope_id": "sbom-attestation://parity/slsa-attestation",
-      "generation_id": "sbom-attestation:parity-gen-8865-3",
+      "generation_id": "sbom-attestation:parity-gen-3",
       "envelopes": [
         {
           "fact_kind": "attestation.slsa_provenance",
@@ -792,7 +792,7 @@
             "verification_result": "passed",
             "verification_status": "passed",
             "verification_subject": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
-            "verifier_identity": "sha256:bfb6fbbeaf3ade34a12cf33dc7e44f97431e94b76371c8fa3eac3c07a4e72b8d"
+            "verifier_identity": "sha256:788a76726dfcbff87cb6f86c5ab4c8a0d2723804a007e8a3114e971dc403416f"
           }
         },
         {
@@ -825,7 +825,7 @@
     },
     {
       "scope_id": "sbom-attestation://parity/malformed",
-      "generation_id": "sbom-attestation:parity-gen-8865-4",
+      "generation_id": "sbom-attestation:parity-gen-4",
       "envelopes": [
         {
           "fact_kind": "sbom.document",

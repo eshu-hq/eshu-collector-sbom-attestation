@@ -34,7 +34,7 @@ const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000
 const manifestVersion = "0.3.0"
 
 // manifestCompatibleCore is the minimum Eshu core range required by this
-// collector. Release E emits top-level "cursor", which
+// collector. Emitting top-level "cursor" requires v0.1.1+, because
 // tagged cores prior to v0.1.1 reject fail-closed on decode.
 const manifestCompatibleCore = ">=0.1.1 <0.2.0"
 
@@ -208,7 +208,7 @@ func TestManifestDeclaresExactlyOneCollectorKind(t *testing.T) {
 	}
 }
 
-// TestManifestCompatibleCoreFloor pins the Release E compatibleCore floor:
+// TestManifestCompatibleCoreFloor pins the compatibleCore floor:
 // tagged cores before v0.1.1 reject top-level "cursor" on decode, while
 // v0.1.1+ (below 0.2.0) accept it.
 func TestManifestCompatibleCoreFloor(t *testing.T) {

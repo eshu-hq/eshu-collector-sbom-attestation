@@ -74,7 +74,7 @@ func TestOCIUnchangedClaimReadsNoManifestOrBlob(t *testing.T) {
 	}
 }
 
-// TestOCIReferrerAttachedToSameImageForcesFullCollection pins the arbiter
+// TestOCIReferrerAttachedToSameImageForcesFullCollection pins the freshness
 // rule: the image digest did not move, a new referrer did.
 func TestOCIReferrerAttachedToSameImageForcesFullCollection(t *testing.T) {
 	t.Parallel()
