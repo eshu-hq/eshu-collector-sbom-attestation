@@ -184,18 +184,6 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 		}
 	}
 
-	standalone := conformance.Run(conformance.Request{
-		Mode:              conformance.ModeFixture,
-		Manifest:          manifest,
-		Fixtures:          fixtures,
-		ReservedFactKinds: document.SBOMAttestationFactKinds(),
-		CoreFacts:         coreFacts,
-		PayloadSchemas:    schemas,
-	})
-	if !standalone.OK() {
-		t.Fatalf("standalone conformance.Run() status=%q findings=%+v", standalone.Status, standalone.Findings)
-	}
-
 	report := conformance.Run(conformance.Request{
 		Mode:              conformance.ModeFixture,
 		Manifest:          manifest,
@@ -206,6 +194,19 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 	})
 	if !report.OK() {
 		t.Fatalf("core-facts conformance.Run() status=%q findings=%+v", report.Status, report.Findings)
+	}
+
+	// Negative proof: omitting host CoreFacts fails closed because the manifest
+	// declares a core-owned reducer phase rather than source_evidence_only.
+	withoutCoreFacts := conformance.Run(conformance.Request{
+		Mode:              conformance.ModeFixture,
+		Manifest:          manifest,
+		Fixtures:          fixtures,
+		ReservedFactKinds: document.SBOMAttestationFactKinds(),
+		PayloadSchemas:    schemas,
+	})
+	if withoutCoreFacts.OK() {
+		t.Fatal("conformance.Run() without CoreFacts unexpectedly succeeded; want missing_reducer_consumer")
 	}
 }
 

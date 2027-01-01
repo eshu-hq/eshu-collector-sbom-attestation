@@ -41,13 +41,12 @@ were legitimately skipped (docs-only PRs). The coverage artifact is named
 `coverage-sbom-attestation` (14-day retention) with per-package totals in
 the `race` job summary.
 
-The manifest keeps the all-zero placeholder digest permanently:
-`manifest.yaml` is `go:embed`'d into the binary, so a committed digest
-could only describe an older build (`manifest_test.go`,
-`TestManifestReleaseProvenance`). Deployments stamp the digest they
-pulled with `collector seed --image-ref`. The `image` lane fails loud
-on any manifest image that is neither the placeholder nor a real
-digest pin.
+`manifest.yaml` carries a digest-pinned GHCR reference
+(`@sha256:<64 lowercase hex>`, verified by `manifest_test.go` and the
+`image` lane): pre-tag prep may carry the all-zero placeholder until the
+post-tag follow-up PR pins the published release digest for registry
+publication, and deployments may always stamp the exact running digest
+with `collector seed --image-ref`.
 
 Coverage stands at 90.4% of statements (`COVERAGE_FLOOR`, ratcheted from
 68.9% through 71.0%); the floor may only rise. Weekly,

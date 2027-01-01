@@ -286,7 +286,7 @@ func e2eCoreFactsAndSchemas(t *testing.T, manifest conformance.Manifest) (*confo
 				CollectorKind:  runtime.CollectorKind,
 				SchemaVersions: family.SchemaVersions,
 			}},
-			ReducerPhases:    []string{"sbom_attestation_attachment"},
+			ReducerPhases:    []string{manifestReducerPhase},
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}

@@ -74,6 +74,9 @@ spec:
         - reported
   consumerContracts:
     reducer:
+      # Anchored to eshu-hq/eshu specs/fact-kind-registry.v1.yaml @ 5ed4e88e42
+      # (families.sbom_attestation -> sbom_attestation_attachment for all 8
+      # sbom.* fact kinds; Refs eshu-hq/eshu#13816).
       phases:
         - sbom_attestation_attachment
   telemetry:
