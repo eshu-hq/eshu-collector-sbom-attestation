@@ -19,43 +19,20 @@ import (
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 )
 
-var digestPattern = regexp.MustCompile(`@sha256:[A-Fa-f0-9]{64}$`)
-
-// placeholderDigest is the artifact digest the repository manifest carries
-// permanently. manifest.yaml is go:embed'ed into the binary, so a digest
-// written into it would belong to an older build than the image that embeds
-// it. The deployed digest is stamped at deploy time by `collector seed
-// --image-ref` instead (README, "Releasing").
-const placeholderDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+var digestPattern = regexp.MustCompile(`^ghcr\.io/eshu-hq/eshu-collector-sbom-attestation@sha256:[0-9a-f]{64}$`)
 
 // manifestVersion is the component version release tags follow:
 // release.yml only publishes v<manifestVersion> (or a v<manifestVersion>-*
 // prerelease such as a QA pre-release). Bump this test with manifest.yaml.
-const manifestVersion = "0.3.0"
+const manifestVersion = "0.3.1"
 
 // manifestCompatibleCore is the minimum Eshu core range required by this
 // collector. Emitting top-level "cursor" requires v0.1.1+, because
 // tagged cores prior to v0.1.1 reject fail-closed on decode.
 const manifestCompatibleCore = ">=0.1.1 <0.2.0"
 
-// isPlaceholderImage reports whether image names the placeholder digest.
-func isPlaceholderImage(image string) bool {
-	return strings.HasSuffix(image, "@"+placeholderDigest)
-}
-
-// TestPlaceholderImageGate pins the gate on both sides: the placeholder
-// passes and a real-looking digest fails.
-func TestPlaceholderImageGate(t *testing.T) {
-	t.Parallel()
-
-	const repo = "ghcr.io/eshu-hq/eshu-collector-sbom-attestation@"
-	if !isPlaceholderImage(repo + placeholderDigest) {
-		t.Fatal("the placeholder digest must pass the gate")
-	}
-	if isPlaceholderImage(repo + "sha256:" + strings.Repeat("a", 64)) {
-		t.Fatal("a real-looking digest must fail the gate")
-	}
-}
+// manifestReducerPhase is the reducer phase this collector's facts feed.
+const manifestReducerPhase = "sbom_attestation_attachment"
 
 func loadManifest(t testing.TB) conformance.Manifest {
 	t.Helper()
@@ -117,15 +94,7 @@ func TestManifestReleaseProvenance(t *testing.T) {
 	}
 	for _, artifact := range manifest.Spec.Artifacts {
 		if !digestPattern.MatchString(artifact.Image) {
-			t.Fatalf("artifact image %q is not digest-pinned", artifact.Image)
-		}
-		// The repository manifest names the placeholder, never a real
-		// digest: the manifest is embedded in the image, so a committed
-		// digest could only describe an older build. Deployments stamp the
-		// digest they pulled with `collector seed --image-ref REF@sha256:<digest>`.
-		if !isPlaceholderImage(artifact.Image) {
-			t.Fatalf("artifact image %q is not the placeholder digest: do not commit a real digest "+
-				"(the manifest is embedded in the image); stamp the deployed one with collector seed --image-ref", artifact.Image)
+			t.Fatalf("artifact image %q is not a ghcr.io digest pin matching %s", artifact.Image, digestPattern.String())
 		}
 	}
 	if len(manifest.Spec.EmittedFacts) == 0 {
@@ -142,14 +111,9 @@ func TestManifestReleaseProvenance(t *testing.T) {
 			t.Fatalf("fact kind %q has no source confidence", family.Kind)
 		}
 	}
-	// consumerContracts.reducer.phases is deliberately omitted: the only
-	// optional-component phase the SDK conformance harness accepts is
-	// source_evidence_only:no_graph_truth, which would say these facts feed
-	// no graph truth; the sbom.*/attestation.* kinds are core-owned and feed
-	// real reducers. Declaring nothing is accurate, and the harness accepts
-	// it.
-	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 0 {
-		t.Fatalf("manifest declares reducer phases %v; omit consumerContracts (see the comment above)", phases)
+	phases := manifest.Spec.ConsumerContracts.Reducer.Phases
+	if len(phases) != 1 || phases[0] != manifestReducerPhase {
+		t.Fatalf("manifest reducer phases = %v, want [%s]", phases, manifestReducerPhase)
 	}
 	if manifest.Spec.Telemetry.MetricsPrefix != TelemetryMetricsPrefix {
 		t.Fatalf("manifest telemetry metrics prefix = %q, want %q", manifest.Spec.Telemetry.MetricsPrefix, TelemetryMetricsPrefix)

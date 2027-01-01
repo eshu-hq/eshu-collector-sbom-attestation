@@ -4,10 +4,10 @@
 #
 #   scripts/pin-digest.sh ghcr.io/eshu-hq/eshu-collector-sbom-attestation:v0.1.0
 #
-# manifest.yaml keeps the all-zero placeholder digest permanently: it is
-# go:embed'ed into the binary, so a digest written into it would describe an
-# older build than the image that carries it. A deployment stamps the digest it
-# actually pulled when it seeds the component home:
+# manifest.yaml carries a digest-pinned image reference. Until the registry
+# digest for this version is published, that pin may still be the all-zero
+# placeholder. A deployment stamps the digest it actually pulled when it seeds
+# the component home:
 #
 #   collector seed --dest /component --image-ref <repo>@sha256:<digest>
 #   (or COLLECTOR_IMAGE_REF)

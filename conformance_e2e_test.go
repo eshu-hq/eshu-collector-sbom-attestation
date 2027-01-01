@@ -179,23 +179,10 @@ func TestEndToEndConformanceCoversAllEightFactKinds(t *testing.T) {
 
 	coreFacts, schemas := e2eCoreFactsAndSchemas(t, manifest)
 
-	// 1. Validate against the exact unmodified manifest.yaml.
-	standalone := conformance.Run(conformance.Request{
-		Mode:           conformance.ModeFixture,
-		Manifest:       manifest,
-		Fixtures:       results,
-		PayloadSchemas: schemas,
-	})
-	if !standalone.OK() {
-		t.Fatalf("standalone conformance.Run() status=%q findings=%+v", standalone.Status, standalone.Findings)
-	}
-
-	// 2. Validate with host-owned ReservedFactKinds and CoreFacts.
-	coreManifest := manifest
-	coreManifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
+	// 1. Validate the unmodified manifest.yaml with host-owned ReservedFactKinds and CoreFacts.
 	coreReport := conformance.Run(conformance.Request{
 		Mode:              conformance.ModeFixture,
-		Manifest:          coreManifest,
+		Manifest:          manifest,
 		Fixtures:          results,
 		ReservedFactKinds: document.SBOMAttestationFactKinds(),
 		CoreFacts:         coreFacts,
@@ -203,6 +190,21 @@ func TestEndToEndConformanceCoversAllEightFactKinds(t *testing.T) {
 	})
 	if !coreReport.OK() {
 		t.Fatalf("core-facts conformance.Run() status=%q findings=%+v", coreReport.Status, coreReport.Findings)
+	}
+
+	// 2. Fail-closed check: declaring a non-source-evidence reducer phase
+	// without trusted CoreFacts must fail with missing_reducer_consumer.
+	noCorePhaseReport := conformance.Run(conformance.Request{
+		Mode:           conformance.ModeFixture,
+		Manifest:       manifest,
+		Fixtures:       results,
+		PayloadSchemas: schemas,
+	})
+	if noCorePhaseReport.OK() {
+		t.Fatal("conformance.Run() without CoreFacts passed for sbom_attestation_attachment, want missing_reducer_consumer")
+	}
+	if !hasFindingCode(noCorePhaseReport, conformance.FindingMissingReducerConsumer) {
+		t.Fatalf("findings = %+v, want %q", noCorePhaseReport.Findings, conformance.FindingMissingReducerConsumer)
 	}
 
 	// 3. Fail-closed check: ReservedFactKinds without CoreFacts must fail with manifest_invalid.
@@ -251,7 +253,7 @@ func TestEndToEndConformanceCoversAllEightFactKinds(t *testing.T) {
 			}
 			badReport := conformance.Run(conformance.Request{
 				Mode:              conformance.ModeFixture,
-				Manifest:          coreManifest,
+				Manifest:          manifest,
 				Fixtures:          mutated,
 				ReservedFactKinds: document.SBOMAttestationFactKinds(),
 				CoreFacts:         coreFacts,
@@ -284,7 +286,7 @@ func e2eCoreFactsAndSchemas(t *testing.T, manifest conformance.Manifest) (*confo
 				CollectorKind:  runtime.CollectorKind,
 				SchemaVersions: family.SchemaVersions,
 			}},
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    []string{manifestReducerPhase},
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}
