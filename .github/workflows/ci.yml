@@ -157,10 +157,11 @@ jobs:
         test -x "$seed/collector"
         test -s "$seed/manifest.yaml"
         total=$(grep -Ec '^[[:space:]]*image:' manifest.yaml)
-        placeholder=$(grep -Ec '^[[:space:]]*image:[[:space:]]*[^[:space:]#]+@sha256:0{64}[[:space:]]*$' manifest.yaml)
+        placeholder=$(grep -Ec '^[[:space:]]*image:[[:space:]]*[^[:space:]#]+@sha256:0{64}[[:space:]]*$' manifest.yaml || true)
         pinned=$(grep -Ec '^[[:space:]]*image:[[:space:]]*[^[:space:]#]+@sha256:[0-9a-f]{64}[[:space:]]*$' manifest.yaml)
         echo "manifest image refs: $pinned digest-pinned ($placeholder placeholder) of $total"
         [ "$pinned" -eq "$total" ]
+        [ "$placeholder" -eq 0 ]
         from_total=$(grep -Ec '^[[:space:]]*FROM ' Dockerfile)
         from_pinned=$(grep -Ec '^[[:space:]]*FROM [^[:space:]]+@sha256:[0-9a-f]{64}' Dockerfile)
         echo "Dockerfile bases: $from_pinned/$from_total digest-pinned"

@@ -22,7 +22,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-sbom-attestation@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-sbom-attestation@sha256:bc393ce154b72c3703405c8a4c0046be3147a52356feb069454642e3c959e9da
   emittedFacts:
     - kind: sbom.document
       payloadSchemaRef: sbom.document
