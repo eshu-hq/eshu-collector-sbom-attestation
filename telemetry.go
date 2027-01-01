@@ -28,7 +28,7 @@ const (
 	// ServiceName is the canonical OTEL service.name for this collector.
 	ServiceName = "eshu-collector-sbom-attestation"
 	// ComponentVersion mirrors metadata.version in manifest.yaml.
-	ComponentVersion = "0.3.0"
+	ComponentVersion = "0.3.1"
 	// TelemetryMetricsPrefix mirrors spec.telemetry.metricsPrefix in manifest.yaml.
 	TelemetryMetricsPrefix = "eshu_dp_sbom_attestation_"
 

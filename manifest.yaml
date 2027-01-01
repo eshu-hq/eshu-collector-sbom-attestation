@@ -4,7 +4,7 @@ metadata:
   id: dev.eshu.collector.sbom-attestation
   name: SBOM attestation collector
   publisher: eshu-hq
-  version: 0.3.0
+  version: 0.3.1
 spec:
   # Emits top-level "cursor", which tagged cores prior to v0.1.1
   # reject fail-closed on decode. "dev" cores bypass semver gating and rely
@@ -72,5 +72,9 @@ spec:
         - 1.1.0
       sourceConfidence:
         - reported
+  consumerContracts:
+    reducer:
+      phases:
+        - sbom_attestation_attachment
   telemetry:
     metricsPrefix: eshu_dp_sbom_attestation_

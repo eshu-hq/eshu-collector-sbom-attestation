@@ -8,7 +8,7 @@ Each `--sdk-stdio` claim invocation calls `github.com/eshu-hq/eshu-sdk/otel.Boot
 
 - `service.name`: `eshu-collector-sbom-attestation`
 - `service.namespace`: `eshu`
-- `service.version`: `0.3.0` (matches `metadata.version` in `manifest.yaml`)
+- `service.version`: `0.3.1` (matches `metadata.version` in `manifest.yaml`)
 - `component`: `collector`
 - `runtime_role`: `collector`
 - `LogWriter`: `stderr` (never `stdout`)

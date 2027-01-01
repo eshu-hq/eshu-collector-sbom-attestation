@@ -181,21 +181,21 @@ func TestEndToEndConformanceCoversAllEightFactKinds(t *testing.T) {
 
 	// 1. Validate against the exact unmodified manifest.yaml.
 	standalone := conformance.Run(conformance.Request{
-		Mode:           conformance.ModeFixture,
-		Manifest:       manifest,
-		Fixtures:       results,
-		PayloadSchemas: schemas,
+		Mode:              conformance.ModeFixture,
+		Manifest:          manifest,
+		Fixtures:          results,
+		ReservedFactKinds: document.SBOMAttestationFactKinds(),
+		CoreFacts:         coreFacts,
+		PayloadSchemas:    schemas,
 	})
 	if !standalone.OK() {
 		t.Fatalf("standalone conformance.Run() status=%q findings=%+v", standalone.Status, standalone.Findings)
 	}
 
 	// 2. Validate with host-owned ReservedFactKinds and CoreFacts.
-	coreManifest := manifest
-	coreManifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
 	coreReport := conformance.Run(conformance.Request{
 		Mode:              conformance.ModeFixture,
-		Manifest:          coreManifest,
+		Manifest:          manifest,
 		Fixtures:          results,
 		ReservedFactKinds: document.SBOMAttestationFactKinds(),
 		CoreFacts:         coreFacts,
@@ -251,7 +251,7 @@ func TestEndToEndConformanceCoversAllEightFactKinds(t *testing.T) {
 			}
 			badReport := conformance.Run(conformance.Request{
 				Mode:              conformance.ModeFixture,
-				Manifest:          coreManifest,
+				Manifest:          manifest,
 				Fixtures:          mutated,
 				ReservedFactKinds: document.SBOMAttestationFactKinds(),
 				CoreFacts:         coreFacts,
@@ -284,7 +284,7 @@ func e2eCoreFactsAndSchemas(t *testing.T, manifest conformance.Manifest) (*confo
 				CollectorKind:  runtime.CollectorKind,
 				SchemaVersions: family.SchemaVersions,
 			}},
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    []string{"sbom_attestation_attachment"},
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}

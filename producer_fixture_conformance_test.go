@@ -25,6 +25,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 
+	"github.com/eshu-hq/eshu-collector-sbom-attestation/document"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/runtime"
 	"github.com/eshu-hq/eshu-collector-sbom-attestation/sigverify"
 )
@@ -56,7 +57,7 @@ func TestProducerFixtureConformance(t *testing.T) {
 	t.Parallel()
 
 	manifest := loadManifest(t)
-	_, schemas := e2eCoreFactsAndSchemas(t, manifest)
+	coreFacts, schemas := e2eCoreFactsAndSchemas(t, manifest)
 	contract := producerFixtureContract(manifest)
 
 	cdxBody, err := os.ReadFile("document/testdata/cyclonedx_image_subject.json")
@@ -220,6 +221,8 @@ func TestProducerFixtureConformance(t *testing.T) {
 			PayloadSchemas:          schemas,
 			Contract:                &contract,
 			Manifest:                &manifest,
+			CoreFacts:               coreFacts,
+			ReservedFactKinds:       document.SBOMAttestationFactKinds(),
 			HostRewrites:            map[string]string{server.URL: producerPlaceholderURL},
 			AllowedURLHosts:         []string{"in-toto.io", "slsa.dev"},
 			EnforcePlaceholderHosts: true,

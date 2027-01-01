@@ -25,7 +25,7 @@ import (
 // payload satisfies the repository manifest and pinned fixture-pack schemas.
 
 // loadProofManifest decodes the repository manifest.yaml so the conformance
-// harness validates against the shipped single-kind manifest (version 0.3.0,
+// harness validates against the shipped single-kind manifest (version 0.3.1,
 // collector kind sbom_attestation) rather than a drifted synthetic copy.
 func loadProofManifest(t *testing.T) conformance.Manifest {
 	t.Helper()
@@ -59,7 +59,7 @@ func proofCoreFacts(t *testing.T, manifest conformance.Manifest) (*conformance.C
 		authorizations = append(authorizations, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        emissions,
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    []string{"sbom_attestation_attachment"},
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}
@@ -185,20 +185,20 @@ func TestExtractedPayloadsPassConformance(t *testing.T) {
 	}
 
 	standalone := conformance.Run(conformance.Request{
-		Mode:           conformance.ModeFixture,
-		Manifest:       manifest,
-		Fixtures:       fixtures,
-		PayloadSchemas: schemas,
+		Mode:              conformance.ModeFixture,
+		Manifest:          manifest,
+		Fixtures:          fixtures,
+		ReservedFactKinds: document.SBOMAttestationFactKinds(),
+		CoreFacts:         coreFacts,
+		PayloadSchemas:    schemas,
 	})
 	if !standalone.OK() {
 		t.Fatalf("standalone conformance.Run() status=%q findings=%+v", standalone.Status, standalone.Findings)
 	}
 
-	coreManifest := manifest
-	coreManifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
 	report := conformance.Run(conformance.Request{
 		Mode:              conformance.ModeFixture,
-		Manifest:          coreManifest,
+		Manifest:          manifest,
 		Fixtures:          fixtures,
 		ReservedFactKinds: document.SBOMAttestationFactKinds(),
 		CoreFacts:         coreFacts,
